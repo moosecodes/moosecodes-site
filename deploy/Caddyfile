@@ -1,0 +1,67 @@
+# Caddy inside the moosecodes web container: serves the static build from /srv.
+#
+# TLS and HSTS happen at the droplet's edge Caddy (edge-caddy-1, site
+# block deploy/moosecodes.caddy), which reaches this container through the
+# published port 127.0.0.1:8120 -> :8080. The container runs as an unprivileged
+# user, so it listens on 8080, not 80.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	root * /srv
+	# The edge compresses too; it leaves responses that are already encoded alone.
+	encode zstd gzip
+
+	header {
+		-Server
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+	}
+
+	# Polled by deploy/remote-deploy.sh and the Deploy workflow.
+	handle /health {
+		header Cache-Control "no-store"
+		respond "ok" 200
+	}
+
+	# The release name (vX.Y.Z-<sha>), written into the image at build time.
+	handle /version.txt {
+		header Cache-Control "no-store"
+		file_server
+	}
+
+	# Everything in /assets has a content hash in its name: cache it for a year.
+	# A missing asset is a 404, never HTML.
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Icons, the social image, robots.txt and sitemap: a day.
+	@static path /favicon.svg /favicon-32.png /apple-touch-icon.png /og.png /robots.txt /sitemap.xml
+	handle @static {
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	# The page itself always revalidates, so a deploy shows up at once.
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} {path}/index.html
+		file_server
+	}
+
+	handle_errors 404 {
+		header Cache-Control "no-cache"
+		rewrite * /404.html
+		file_server
+	}
+}

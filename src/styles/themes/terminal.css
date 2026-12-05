@@ -1,0 +1,72 @@
+/* Terminal: dark technical. Monospace labels, a faint grid, a green accent,
+   1px borders, window chrome on screenshots, tags as [python]. */
+:root[data-theme='terminal'] {
+  --color-bg: light-dark(#f3f6f4, #0a0e0c);
+  --color-surface: light-dark(#ffffff, #0f1513);
+  --color-surface-2: light-dark(#e8eeea, #151d1a);
+  --color-text: light-dark(#0e1a14, #d6e4dc);
+  --color-text-muted: light-dark(#475850, #8fa69a);
+  --color-heading: light-dark(#06120c, #f1fbf5);
+  --color-border: light-dark(#c3cec8, #26332d);
+  --color-accent: light-dark(#056b4a, #4ade9a);
+  --color-on-accent: light-dark(#ffffff, #03130b);
+  --color-link: light-dark(#056b4a, #67e8c4);
+  --color-tag-bg: transparent;
+  --color-tag-text: light-dark(#0b5d70, #7dd8ec);
+  --color-shadow: light-dark(rgb(10 40 25 / 0.1), rgb(0 0 0 / 0.6));
+  --color-selection: light-dark(#bdeedb, #134a33);
+  --card-accent-1: light-dark(#056b4a, #4ade9a);
+  --card-accent-2: light-dark(#0b5d70, #7dd8ec);
+  --card-accent-3: light-dark(#7a4b00, #fbbf5a);
+  --card-accent-4: light-dark(#6b3fa0, #c4a5ff);
+  --pattern-bg: light-dark(#e8eeea, #0d1311);
+  --pattern-1: light-dark(#d2dcd6, #18231f);
+  --pattern-2: light-dark(#a9bab1, #2a3b34);
+  --pattern-icon-bg: var(--color-surface);
+
+  --font-body: 'Inter Variable', system-ui, sans-serif;
+  --font-heading: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-label: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --pitch-font: 'Inter Variable', system-ui, sans-serif;
+  --font-size-base: 1rem;
+  --font-size-hero: clamp(2.3rem, 6vw + 1rem, 4.6rem);
+  --font-size-h2: clamp(1.4rem, 1.5vw + 1rem, 2rem);
+  --font-size-h3: clamp(1.2rem, 0.8vw + 1rem, 1.45rem);
+  --font-size-h3-featured: clamp(1.5rem, 1.5vw + 1rem, 2rem);
+  --font-weight-heading: 650;
+  --font-weight-hero: 700;
+  --heading-tracking: -0.02em;
+  --hero-tracking: -0.045em;
+  --label-case: lowercase;
+  --label-tracking: 0;
+  --font-weight-label: 500;
+
+  --radius-card: 6px;
+  --radius-button: 4px;
+  --radius-tag: 3px;
+  --radius-media: 0;
+  --shadow-card: none;
+  --shadow-card-hover: 0 0 0 1px var(--card-accent);
+  --card-hover-lift: 0;
+
+  --page-bg-image:
+    linear-gradient(light-dark(rgb(5 107 74 / 0.06), rgb(74 222 154 / 0.05)) 1px, transparent 1px),
+    linear-gradient(90deg, light-dark(rgb(5 107 74 / 0.06), rgb(74 222 154 / 0.05)) 1px, transparent 1px);
+  --page-bg-size: 32px 32px;
+  --media-chrome-display: flex;
+  --media-bg: var(--color-surface-2);
+  --eyebrow-prefix: '$ ';
+  --section-prefix: '## ';
+  --tag-prefix: '[';
+  --tag-suffix: ']';
+  --tag-case: lowercase;
+  --highlight-marker: '>';
+  --highlight-marker-color: var(--card-accent);
+  --cursor-display: inline-block;
+}
+
+:root[data-theme='terminal'] .tag {
+  padding-inline: 0;
+  border: 0;
+}

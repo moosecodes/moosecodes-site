@@ -1,0 +1,105 @@
+---
+import Base from '../layouts/Base.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import ThemeSwitcher from '../components/ThemeSwitcher.astro';
+import Icon from '../components/Icon.astro';
+import T from '../components/T.astro';
+import { orderedProjects } from '../data/projects';
+import { site } from '../data/site';
+import { isPlaceholder, str } from '../lib/text';
+import { SHOW_THEME_SWITCHER } from '../config';
+
+const projects = orderedProjects();
+// In the two-column grid, an odd number of regular cards would leave a hole next to
+// the last one: give that card a full-width row, like a featured card.
+const regular = projects.filter((p) => !p.featured);
+const lastWide = regular.length % 2 === 1 ? regular.at(-1)?.slug : undefined;
+const title = `${str(site.name)} · ${site.handle}`;
+const description = `${str(site.pitch)} Projects: ${projects.map((p) => p.name).join(', ')}.`;
+const year = new Date().getFullYear();
+const contactIsReal = !isPlaceholder(site.contact.href);
+---
+
+<Base title={title} description={description}>
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="site-header__brand" href="/">{site.handle}</a>
+      <nav class="site-nav" aria-label="Main">
+        <ul class="plain">
+          <li><a href="#projects">Projects</a></li>
+          <li><a href="#about">About</a></li>
+          <li><a href={site.github}>GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero container" aria-labelledby="hero-name">
+      <div class="hero__inner">
+        <p class="hero__eyebrow label"><T value={site.role} /></p>
+        <h1 class="hero__name" id="hero-name"><T value={site.name} /></h1>
+        <p class="hero__pitch"><T value={site.pitch} /></p>
+        <div class="hero__actions">
+          <a class="button button--primary" href="#projects">See the projects</a>
+          <a class="button" href={site.github}><Icon name="github" />GitHub</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="projects" aria-labelledby="projects-title">
+      <div class="section__header">
+        <h2 class="section__title" id="projects-title">Projects</h2>
+        <p class="section__intro">
+          {projects.filter((p) => p.liveUrl).length} live apps you can try, plus tools on GitHub. Each card links to the
+          running app and its source.
+        </p>
+      </div>
+      <div class="projects__grid">
+        {projects.map((project, i) => <ProjectCard project={project} eager={i === 0} wide={project.slug === lastWide} />)}
+      </div>
+    </section>
+
+    <section class="section container" id="about" aria-labelledby="about-title">
+      <div class="section__header">
+        <h2 class="section__title" id="about-title">About</h2>
+      </div>
+      <div class="about__grid">
+        <div class="about__bio">
+          {site.bio.map((paragraph) => <p><T value={paragraph} /></p>)}
+        </div>
+        <ul class="about__approach plain">
+          {
+            site.approach.map((a) => (
+              <li>
+                <h3>{a.title}</h3>
+                <p>{a.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <p>© {year}{' '}<T value={site.name} /></p>
+      <ul class="plain">
+        <li><a href={site.github}>GitHub</a></li>
+        <li>
+          {
+            contactIsReal ? (
+              <a href={str(site.contact.href)}>{site.contact.label}</a>
+            ) : (
+              <T value={{ placeholder: true, value: `${site.contact.label} (link to come)` }} />
+            )
+          }
+        </li>
+        <li><a href={site.repo}>Source of this site</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  {SHOW_THEME_SWITCHER && <ThemeSwitcher />}
+</Base>

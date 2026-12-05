@@ -1,0 +1,29 @@
+---
+/** Dev-only theme preview. Works without JavaScript too (it submits ?theme=&mode=). */
+import { DEFAULT_THEME, THEMES, THEME_LABELS } from '../config';
+---
+
+<form id="theme-switcher" class="switcher" method="get" aria-label="Theme preview">
+  <label>
+    Theme
+    <select name="theme">
+      {
+        THEMES.map((t) => (
+          <option value={t} selected={t === DEFAULT_THEME}>
+            {THEME_LABELS[t]}
+            {t === DEFAULT_THEME ? ' (default)' : ''}
+          </option>
+        ))
+      }
+    </select>
+  </label>
+  <label>
+    Mode
+    <select name="mode">
+      <option value="system" selected>System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </label>
+  <button class="button" type="submit">Apply</button>
+</form>

@@ -1,0 +1,60 @@
+/* Warm: classic. Cream and espresso, a book serif with a friendly sans,
+   rounded corners, soft shadows, a terracotta accent. */
+:root[data-theme='warm'] {
+  --color-bg: light-dark(#f6efe4, #1b1410);
+  --color-surface: light-dark(#fffaf2, #251c16);
+  --color-surface-2: light-dark(#efe4d4, #30251d);
+  --color-text: light-dark(#2b1d14, #f2e8db);
+  --color-text-muted: light-dark(#66503f, #c6b3a0);
+  --color-heading: light-dark(#24170f, #fbf3e8);
+  --color-border: light-dark(#e0d1bd, #3f3128);
+  --color-accent: light-dark(#a3441c, #ec9a6e);
+  --color-on-accent: light-dark(#ffffff, #1b1410);
+  --color-tag-bg: light-dark(#f1e3cf, #3a2c22);
+  --color-tag-text: light-dark(#5a3a22, #f0d9c2);
+  --color-shadow: light-dark(rgb(90 55 25 / 0.12), rgb(0 0 0 / 0.45));
+  --color-selection: light-dark(#f3cdb4, #6b3a22);
+  --card-accent-1: light-dark(#a3441c, #ec9a6e);
+  --card-accent-2: light-dark(#5f6b2e, #b9c77d);
+  --card-accent-3: light-dark(#8a5a12, #e6b866);
+  --card-accent-4: light-dark(#7a3b52, #e3a1b9);
+  --pattern-bg: light-dark(#efe4d4, #2a2019);
+  --pattern-1: light-dark(#e3d3bd, #3a2d24);
+  --pattern-2: light-dark(#c9b296, #5a4636);
+  --pattern-icon: var(--card-accent);
+
+  --font-body: 'Source Sans 3 Variable', system-ui, sans-serif;
+  --font-heading: 'Lora Variable', Georgia, serif;
+  --font-label: 'Source Sans 3 Variable', system-ui, sans-serif;
+  --pitch-font: 'Lora Variable', Georgia, serif;
+  --font-size-base: 1.125rem;
+  --font-size-hero: clamp(2.8rem, 7vw + 1rem, 5.2rem);
+  --font-weight-heading: 600;
+  --font-weight-hero: 600;
+  --heading-tracking: -0.005em;
+  --hero-tracking: -0.02em;
+  --label-tracking: 0.1em;
+  --line-height-body: 1.65;
+
+  --radius-card: 22px;
+  --radius-media: 14px;
+  --radius-button: 999px;
+  --radius-tag: 999px;
+  --card-border: none;
+  --shadow-card: 0 1px 2px var(--color-shadow), 0 6px 20px var(--color-shadow);
+  --shadow-card-hover: 0 2px 4px var(--color-shadow), 0 16px 40px var(--color-shadow);
+  --card-hover-lift: -3px;
+
+  --hero-align: center;
+  --hero-margin-inline: auto;
+  --section-title-align: start;
+  --media-padding: var(--space-4) var(--space-4) 0;
+  --media-bg: transparent;
+  --media-image-border: 1px solid var(--color-border);
+  --rule: 1px solid var(--color-border);
+  --highlight-marker: '•';
+}
+
+:root[data-theme='warm'] .section__title {
+  font-style: italic;
+}

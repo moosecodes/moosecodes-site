@@ -1,0 +1,23 @@
+---
+/** Renders a Text value; placeholders are outlined in `npm run dev`. */
+import { isPlaceholder, type Text } from '../lib/text';
+interface Props {
+  value: Text;
+}
+const { value } = Astro.props;
+const showMarker = import.meta.env.DEV;
+---
+
+{
+  isPlaceholder(value) ? (
+    showMarker ? (
+      <span class="placeholder" title="Placeholder: edit src/data/site.ts">
+        {value.value}
+      </span>
+    ) : (
+      value.value
+    )
+  ) : (
+    value
+  )
+}

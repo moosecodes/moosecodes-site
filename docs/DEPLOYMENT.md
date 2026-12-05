@@ -1,0 +1,168 @@
+# Deploying moosecodes.net
+
+The site is a static Astro build served by one small, locked-down Caddy container
+on the `yesterbox-prod-01` droplet. It deploys the same way as the other apps:
+**push a `vX.Y.Z` tag and GitHub Actions does the rest.**
+
+```
+Internet ──443──> edge-caddy-1 (/opt/edge, host network)
+                    └─ /opt/caddy-sites/moosecodes.caddy
+                         moosecodes.net      → 127.0.0.1:8120 (this app)
+                         www.moosecodes.net  → 301 to https://moosecodes.net
+```
+
+| What | Where |
+|---|---|
+| Releases | `/opt/moosecodes/releases/vX.Y.Z-<sha>` (newest 5, plus current and previous) |
+| Live release | `/opt/moosecodes/current` (symlink) |
+| Container | `moosecodes-web-1`, image `moosecodes-web:<release>`, `127.0.0.1:8120` |
+| Edge site file | `/opt/caddy-sites/moosecodes.caddy` (from `deploy/moosecodes.caddy`) |
+| CI wrapper | `/usr/local/sbin/moosecodes-ci-deploy` |
+| CI sudoers rule | `/etc/sudoers.d/moosecodes-ci` |
+| CI key | `~deploy/.ssh/authorized_keys`, the line ending `moosecodes-github-actions` |
+| Deploy lock | `/run/moosecodes-deploy.lock` |
+| Secrets on the server | none: no env file, no data, no volumes |
+
+## Files
+
+| File | Runs where | Does |
+|---|---|---|
+| `deploy/Dockerfile` | droplet (build) | Builds the site with Node, then serves `dist/` with `caddy:2.10.2-alpine` as uid 65534 on :8080 |
+| `deploy/Caddyfile` | in the container | Headers (CSP, nosniff, Referrer-, Permissions-Policy), cache lifetimes, `/health`, `/version.txt`, 404 page |
+| `deploy/compose.production.yaml` | droplet | Read-only root, `cap_drop: [ALL]`, `no-new-privileges`, 64 MB, rotated logs, `127.0.0.1:8120` only |
+| `deploy/moosecodes.caddy` | edge Caddy | `moosecodes.net` (HSTS, zstd/gzip, proxy) and the `www` redirect |
+| `deploy/remote-deploy.sh` | droplet, as root | Preflight, unpack, build, start, health check, switch `current` or roll back, prune, install the site file |
+| `deploy/deploy.sh` | your Mac | Manual deploy over the `yesterbox` alias (asks for your sudo password) |
+| `deploy/ci/moosecodes-ci-deploy` | droplet, as root | The only command the CI key can run: a release name plus an archive on stdin |
+| `deploy/ci/remote-install-ci.sh` | droplet, once, with sudo | Installs the wrapper, the sudoers rule and the CI key |
+| `deploy/ci/install-ci-access.sh` | your Mac, once | Makes the CI key, runs the installer, sets the GitHub secrets, proves the lockdown |
+| `deploy/tests/*.test.sh` | Docker (CI and local) | Test every branch of the two server scripts in a throwaway container |
+
+## First-time setup
+
+Do these once, in order.
+
+### 1. DNS (GoDaddy)
+
+At GoDaddy, in the DNS records for `moosecodes.net`:
+
+1. Change one `@` A record to `107.170.64.16`.
+2. Delete the other `@` A record (the parking page, `15.197.148.33` / `3.33.130.190`).
+3. Keep `www` as a CNAME to `@`.
+
+Leave the subdomain records (compete, talent, rag-chatbot, yesterbox) alone.
+Then wait until both of these print only `107.170.64.16`:
+
+```
+dig +short moosecodes.net
+dig +short www.moosecodes.net
+```
+
+Caddy can't get the TLS certificates until DNS points at the droplet. If you deploy
+before it has propagated, Caddy keeps retrying on its own; watch it with:
+
+```
+ssh yesterbox 'docker logs edge-caddy-1 --since 10m 2>&1 | grep -i moosecodes'
+```
+
+### 2. The GitHub repo
+
+```
+gh repo create moosecodes/moosecodes-site --public --source . --remote origin \
+  --description "Portfolio landing page for moosecodes.net" --homepage https://moosecodes.net
+git push -u origin main
+```
+
+(For an existing repo: `gh repo edit moosecodes/moosecodes-site --homepage https://moosecodes.net`.)
+
+### 3. CI access to the droplet (needs your sudo password once)
+
+```
+deploy/ci/install-ci-access.sh
+```
+
+It creates a fresh ed25519 key in a temp folder, pins the droplet's host key
+(checked against your own trusted `yesterbox` connection), uploads the wrapper and
+runs the installer with sudo (your one password prompt), stores the
+`DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST` and `DEPLOY_USER` secrets on
+`moosecodes/moosecodes-site`, and proves the key reaches the wrapper and nothing else.
+
+It replaces only the `authorized_keys` line ending in `moosecodes-github-actions`;
+Compete's `compete-github-actions` key and your own keys are left alone.
+Re-run it any time to rotate the key.
+
+### 4. Fill in the placeholders
+
+The Deploy workflow refuses to ship while `src/data/site.ts` still has any
+`placeholder(...)` value (your name, role, pitch, bio, contact link). Replace them
+with plain strings, commit and push to `main`.
+
+## Deploy: push a tag
+
+```
+git switch main && git pull
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The **Deploy** workflow then:
+
+1. Runs the full CI on the tagged commit, plus the no-placeholders check.
+2. Checks the tag is `vX.Y.Z`, exists, and its commit is on `main`.
+3. Streams `git archive` of the tag over SSH to the CI wrapper, with the release
+   name `vX.Y.Z-<short sha>` as the only argument. The wrapper takes the lock,
+   unpacks the archive in a root-owned temp dir and runs that release's
+   `deploy/remote-deploy.sh`.
+4. Polls `https://moosecodes.net/version.txt` until it reports that release and
+   `/health` answers `ok`.
+
+Only one deploy runs at a time, and a running deploy is never cancelled.
+
+On the server, `remote-deploy.sh`:
+
+- stops before changing anything if `edge-caddy-1` isn't running or `/opt/caddy-sites` is missing;
+- unpacks to `/opt/moosecodes/releases/<name>`, builds and starts it with Docker Compose (project `moosecodes`);
+- waits for `http://127.0.0.1:8120/health`. If healthy, points `current` at it; if not, prints the
+  logs and starts the previous release again;
+- keeps the newest 5 releases plus current and previous, and removes older ones and their images;
+- if `deploy/moosecodes.caddy` changed, installs it, validates, reloads Caddy, and on either failure
+  puts the previous file back and reloads again.
+
+## Roll back
+
+GitHub → **Actions** → **Deploy** → **Run workflow**, and enter an older tag
+(for example `v0.1.3`). It's a normal deploy of that tag, with CI first. A tag that
+was deployed recently still has its image on the server, so it starts quickly.
+
+From the terminal: `gh workflow run deploy.yml -f tag=v0.1.3 --repo moosecodes/moosecodes-site`.
+
+## Deploy by hand
+
+From this folder on your Mac (asks for the deploy user's sudo password):
+
+```
+deploy/deploy.sh v0.1.0    # a tag (same release name CI would use)
+deploy/deploy.sh           # HEAD (uncommitted changes are not included)
+```
+
+It uploads `git archive` of the ref to `~/moosecodes-uploads` over the `yesterbox`
+alias (set `DEPLOY_HOST` to use another) and runs `remote-deploy.sh` with sudo.
+
+## Checking on it
+
+```
+curl -s https://moosecodes.net/version.txt     # what's live
+curl -s https://moosecodes.net/health          # ok
+curl -sI https://www.moosecodes.net/           # 301 → https://moosecodes.net/
+ssh yesterbox 'docker ps --filter name=moosecodes; ls -l /opt/moosecodes/current'
+ssh yesterbox 'docker logs moosecodes-web-1 --since 1h'
+```
+
+## Running the container locally
+
+```
+MOOSECODES_VERSION=v0.0.0-local docker compose -f deploy/compose.production.yaml up -d --build
+curl -s http://127.0.0.1:8120/health
+curl -sD - -o /dev/null http://127.0.0.1:8120/
+docker compose -f deploy/compose.production.yaml down
+```

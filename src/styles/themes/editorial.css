@@ -1,0 +1,65 @@
+/* Editorial: a magazine page. Serif display type, hairline rules, white space,
+   one ink-red accent; projects as large rows that alternate sides. */
+:root[data-theme='editorial'] {
+  --color-bg: light-dark(#fbfaf7, #141312);
+  --color-surface: light-dark(#ffffff, #1c1b19);
+  --color-surface-2: light-dark(#f1eee8, #24221f);
+  --color-text: light-dark(#1b1a18, #ece8e1);
+  --color-text-muted: light-dark(#59544d, #aaa49b);
+  --color-border: light-dark(#d9d4cb, #38342f);
+  --color-accent: light-dark(#a3191f, #f28b82);
+  --color-on-accent: light-dark(#ffffff, #1b0b0a);
+  --color-tag-bg: transparent;
+  --color-tag-text: light-dark(#4a4640, #c9c3ba);
+  --color-tag-border: var(--color-border);
+  --color-shadow: light-dark(rgb(40 30 20 / 0.08), rgb(0 0 0 / 0.5));
+  --color-selection: light-dark(#f5d6d3, #5a2622);
+  --pattern-bg: light-dark(#f1eee8, #1c1b19);
+  --pattern-1: light-dark(#ddd7cc, #2f2c28);
+  --pattern-2: light-dark(#b9b1a5, #4a453f);
+
+  --font-body: 'Inter Variable', system-ui, sans-serif;
+  --font-heading: 'Newsreader Variable', Georgia, serif;
+  --font-label: 'Inter Variable', system-ui, sans-serif;
+  --pitch-font: 'Newsreader Variable', Georgia, serif;
+  --pitch-style: italic;
+  --font-size-hero: clamp(3rem, 9vw + 1rem, 6.5rem);
+  --font-size-pitch: clamp(1.35rem, 1.6vw + 1rem, 1.85rem);
+  --font-size-h3: clamp(1.6rem, 1.2vw + 1.2rem, 2.1rem);
+  --font-size-h3-featured: clamp(2rem, 2.5vw + 1.2rem, 3rem);
+  --font-weight-heading: 500;
+  --font-weight-hero: 400;
+  --heading-tracking: -0.015em;
+  --hero-tracking: -0.035em;
+  --label-tracking: 0.14em;
+
+  --radius-card: 0;
+  --radius-media: 2px;
+  --radius-button: 0;
+  --radius-tag: 0;
+  --card-border: none;
+  --shadow-card: none;
+  --shadow-card-hover: none;
+  --card-hover-lift: 0;
+  --card-bg: transparent;
+  --card-padding: var(--space-5) 0 0;
+  --media-image-border: 1px solid var(--color-border);
+
+  --projects-columns: 1;
+  --grid-gap: clamp(3rem, 7vw, 5.5rem);
+  --card-columns-wide: minmax(0, 1.25fr) minmax(0, 1fr);
+  --card-columns-featured: minmax(0, 1.5fr) minmax(0, 1fr);
+  --even-media-order: 2;
+  --media-bg: transparent;
+  --highlight-marker: '§';
+}
+
+@media (min-width: 60rem) {
+  :root[data-theme='editorial'] {
+    --card-padding: 0 0 0 var(--space-6);
+  }
+
+  :root[data-theme='editorial'] .project:nth-child(even) .project__body {
+    padding: 0 var(--space-6) 0 0;
+  }
+}

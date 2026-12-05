@@ -1,0 +1,82 @@
+---
+import { Picture } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import type { Project } from '../data/projects';
+import Icon from './Icon.astro';
+import ProjectPattern from './ProjectPattern.astro';
+
+interface Props {
+  project: Project;
+  /** The first card is above the fold: load its image eagerly. */
+  eager?: boolean;
+  /** Full-width row (used for a last, unpaired card). */
+  wide?: boolean;
+}
+const { project: p, eager = false, wide = false } = Astro.props;
+
+const images = import.meta.glob<{ default: ImageMetadata }>('../assets/projects/*.{png,jpg,jpeg,webp}', {
+  eager: true,
+});
+const image = p.image ? images[`../assets/projects/${p.image}`]?.default : undefined;
+if (p.image && !image) throw new Error(`${p.slug}: image src/assets/projects/${p.image} not found`);
+
+// Image slot widths: featured cards are ~60% of the 72rem container on wide screens,
+// other cards ~50% (or ~55% of a row in the one-column editorial layout).
+const sizes = p.featured || wide
+  ? '(min-width: 72rem) 680px, (min-width: 60rem) 58vw, 94vw'
+  : '(min-width: 72rem) 620px, (min-width: 48rem) 50vw, 94vw';
+const headingId = `project-${p.slug}`;
+---
+
+<article class:list={['project', { 'project--featured': p.featured, 'project--wide': wide }]} id={p.slug} aria-labelledby={headingId}>
+  <div class="project__media">
+    <div class="project__frame">
+      {
+        image ? (
+          <Picture
+            src={image}
+            alt={p.imageAlt ?? ''}
+            formats={['avif', 'webp']}
+            fallbackFormat="webp"
+            widths={[400, 640, 960, 1280].filter((w) => w <= image.width)}
+            sizes={sizes}
+            loading={eager ? 'eager' : 'lazy'}
+            fetchpriority={eager ? 'high' : 'auto'}
+            decoding="async"
+            quality={72}
+          />
+        ) : (
+          <ProjectPattern slug={p.slug} icon={p.icon} />
+        )
+      }
+    </div>
+  </div>
+  <div class="project__body">
+    <div class="project__heading">
+      <h3 class="project__name" id={headingId}>{p.name}</h3>
+      {p.kind && <p class="project__kind label">{p.kind}</p>}
+    </div>
+    <p class="project__summary">{p.summary}</p>
+    <ul class="project__highlights plain">
+      {p.highlights.map((h) => <li>{h}</li>)}
+    </ul>
+    <ul class="project__stack plain" aria-label={`${p.name} is built with`}>
+      {p.stack.map((s) => <li class="tag">{s}</li>)}
+    </ul>
+    {p.origin && <p class="project__origin">{p.origin}</p>}
+    <div class="project__links">
+      {
+        p.liveUrl && (
+          <a class="button button--primary" href={p.liveUrl}>
+            Live site<span class="visually-hidden">: {p.name}</span>
+            <Icon name="external" />
+          </a>
+        )
+      }
+      <a class="button" href={p.sourceUrl}>
+        <Icon name="github" />
+        Source<span class="visually-hidden"> code of {p.name} on GitHub</span>
+      </a>
+    </div>
+  </div>
+</article>
