@@ -2,7 +2,9 @@
  * Who the page is about. Everything wrapped in placeholder(...) is a stand-in:
  * replace it with a plain string ('Like this') when you have the real text.
  */
-import { placeholder, type Text } from '../lib/text';
+import type { Text } from '../lib/text';
+
+const GITHUB = 'https://github.com/moosecodes';
 
 export interface Site {
   url: string;
@@ -26,13 +28,11 @@ export interface Site {
 export const site: Site = {
   url: 'https://moosecodes.net',
   handle: 'moosecodes',
-  name: placeholder('Your Name'),
-  role: placeholder('Software developer'),
-  pitch: placeholder('I build AI products that are measured, tested and deployed.'),
+  name: 'Mustafa Ishaq',
+  role: 'Software developer',
+  pitch: 'I build AI products that are measured, tested and deployed.',
   bio: [
-    placeholder(
-      'A short paragraph about you: what you work on, what you are looking for, and where you are based.',
-    ),
+    'I build AI products end to end: the model and retrieval work, the evaluation that shows whether it works, the interface people use, and the deployment that keeps it running. The work below ranges from a multi-agent research tool and a Gmail assistant to a document Q&A chatbot and a resume screener, alongside smaller security and browser projects.',
     'Several of these projects started as coursework in the Johns Hopkins Applied Generative AI program. I rebuilt them into deployed, tested products.',
   ],
   approach: [
@@ -49,7 +49,8 @@ export const site: Site = {
       text: 'The live apps run in locked-down Docker containers on one DigitalOcean droplet, behind a shared Caddy edge with automatic HTTPS.',
     },
   ],
-  github: 'https://github.com/moosecodes',
-  contact: { label: 'Contact', href: placeholder('mailto:you@example.com') },
+  github: GITHUB,
+  /** Points at GitHub for now; the footer skips it while it matches `github`. */
+  contact: { label: 'Contact', href: GITHUB },
   repo: 'https://github.com/moosecodes/moosecodes-site',
 };

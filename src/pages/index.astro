@@ -18,6 +18,7 @@ const title = `${str(site.name)} · ${site.handle}`;
 const description = `${str(site.pitch)} Projects: ${projects.map((p) => p.name).join(', ')}.`;
 const year = new Date().getFullYear();
 const contactIsReal = !isPlaceholder(site.contact.href);
+const showContact = !contactIsReal || str(site.contact.href) !== site.github;
 ---
 
 <Base title={title} description={description}>
@@ -87,15 +88,17 @@ const contactIsReal = !isPlaceholder(site.contact.href);
       <p>© {year}{' '}<T value={site.name} /></p>
       <ul class="plain">
         <li><a href={site.github}>GitHub</a></li>
-        <li>
-          {
-            contactIsReal ? (
-              <a href={str(site.contact.href)}>{site.contact.label}</a>
-            ) : (
-              <T value={{ placeholder: true, value: `${site.contact.label} (link to come)` }} />
-            )
-          }
-        </li>
+        {
+          showContact && (
+            <li>
+              {contactIsReal ? (
+                <a href={str(site.contact.href)}>{site.contact.label}</a>
+              ) : (
+                <T value={{ placeholder: true, value: `${site.contact.label} (link to come)` }} />
+              )}
+            </li>
+          )
+        }
         <li><a href={site.repo}>Source of this site</a></li>
       </ul>
     </div>
