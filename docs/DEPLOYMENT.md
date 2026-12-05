@@ -46,12 +46,14 @@ Do these once, in order.
 
 At GoDaddy, in the DNS records for `moosecodes.net`:
 
-1. Change one `@` A record to `107.170.64.16`.
-2. Delete the other `@` A record (the parking page, `15.197.148.33` / `3.33.130.190`).
+1. Point the `@` A record at the droplet: the same address the subdomain
+   records use. GoDaddy may show a new domain's record as "Parked"; replace
+   that value. If there is more than one `@` A record, keep only this one.
+2. Make sure domain Forwarding is off, or it can bring the parking records back.
 3. Keep `www` as a CNAME to `@`.
 
 Leave the subdomain records (compete, talent, rag-chatbot, yesterbox) alone.
-Then wait until both of these print only `107.170.64.16`:
+Then wait until both of these print only the droplet's address:
 
 ```
 dig +short moosecodes.net

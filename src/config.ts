@@ -15,7 +15,7 @@ export const THEME_LABELS: Record<ThemeName, string> = {
 };
 
 /** The theme visitors get. Change this one line to pick the production theme. */
-export const DEFAULT_THEME: ThemeName = 'editorial';
+export const DEFAULT_THEME: ThemeName = 'terminal';
 
 /**
  * Show the theme switcher: always in `npm run dev`; in a build only when it is made
