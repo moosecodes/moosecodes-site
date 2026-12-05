@@ -1,0 +1,56 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource-variable/newsreader';
+import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/lora';
+import '@fontsource-variable/source-sans-3';
+import '../styles/tokens.css';
+import '../styles/themes/editorial.css';
+import '../styles/themes/terminal.css';
+import '../styles/themes/bold.css';
+import '../styles/themes/warm.css';
+import '../styles/base.css';
+import { DEFAULT_THEME, THEMES } from '../config';
+// Emitted as a hashed file in /assets (cacheable forever), loaded as a blocking
+// same-origin script so ?theme= applies before first paint.
+import themeScript from '../scripts/theme.js?url';
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const site = Astro.site ?? new URL('https://moosecodes.net');
+const canonical = new URL(Astro.url.pathname, site).href;
+const ogImage = new URL('/og.png', site).href;
+---
+
+<!doctype html>
+<html lang="en" data-theme={DEFAULT_THEME} data-themes={THEMES.join(' ')}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Screenshots of four projects: Compete, Yesterbox, RAG Chatbot and Talent Match." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline src={themeScript}></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <slot />
+  </body>
+</html>

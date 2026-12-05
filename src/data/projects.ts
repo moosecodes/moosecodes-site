@@ -1,0 +1,154 @@
+/**
+ * Every project on the page. This file is the only place to change:
+ *
+ * - Add a project: add an entry (give it the next `order`).
+ * - Reorder: change the `order` numbers (lowest first).
+ * - Put one live: add its `liveUrl`. Until then its card shows only the Source link.
+ * - Screenshot: put the file in src/assets/projects/ and set `image` to its file
+ *   name, with `imageAlt`. Without one, the card shows a pattern and `icon`.
+ *
+ * tests/data.test.ts checks every URL and image here.
+ */
+
+export type ProjectIcon = 'lock' | 'heart' | 'spark' | 'code';
+
+export interface Project {
+  /** Unique, lowercase, used for anchors and the generated pattern. */
+  slug: string;
+  name: string;
+  /** A short label above the name, e.g. "Browser extension". */
+  kind?: string;
+  /** One sentence. */
+  summary: string;
+  /** Two or three short points. */
+  highlights: string[];
+  stack: string[];
+  /** https URL of the running app. Leave out until it is live. */
+  liveUrl?: string;
+  sourceUrl: string;
+  /** File name in src/assets/projects/. */
+  image?: string;
+  /** Required with `image`: what the screenshot shows. */
+  imageAlt?: string;
+  /** Shown on the pattern when there is no image. */
+  icon?: ProjectIcon;
+  /** Optional note about where the project came from. */
+  origin?: string;
+  /** Lower comes first. */
+  order: number;
+  /** Featured projects get a full-width card. */
+  featured?: boolean;
+}
+
+export const projects: Project[] = [
+  {
+    slug: 'compete',
+    name: 'Compete',
+    kind: 'Multi-agent AI · SaaS',
+    summary:
+      'AI competitor analysis: a team of agents researches a company and its rivals on the live web, then writes a cited report that is fact-checked claim by claim.',
+    highlights: [
+      'Parallel LangGraph agents research every company at once, and a fact-checker tests each claim against its source.',
+      'About 98 s and $0.43 a report. 85% of claims are backed as first written, and 95% are supported by an independent judge.',
+      'A full product: accounts, Stripe billing, a public REST API, battlecards and daily Signals tracking.',
+    ],
+    stack: ['Python', 'FastAPI', 'LangGraph', 'OpenAI', 'Tavily', 'Redis', 'arq', 'React 19', 'TypeScript', 'Tailwind 4'],
+    liveUrl: 'https://compete.moosecodes.net',
+    sourceUrl: 'https://github.com/moosecodes/competitor-analysis',
+    image: 'compete.png',
+    imageAlt: 'A Compete sample report: the company summary, research figures and a fact-check note.',
+    order: 1,
+    featured: true,
+  },
+  {
+    slug: 'yesterbox',
+    name: 'Yesterbox',
+    kind: 'AI assistant · Gmail',
+    summary:
+      'AI-assisted Gmail review that prioritizes recent mail, pulls out requests and deadlines, and drafts replies you can edit.',
+    highlights: [
+      'It never sends email: you deliberately save a Gmail draft.',
+      'Extracts requests and deadlines from each message and proposes an editable reply.',
+      'Google sign-in, background assessment jobs, and usage and cost metrics.',
+    ],
+    stack: ['React', 'TypeScript', 'FastAPI', 'Python', 'Gmail API'],
+    liveUrl: 'https://yesterbox.moosecodes.net',
+    sourceUrl: 'https://github.com/moosecodes/midterm-proj-yesterbox',
+    image: 'yesterbox.png',
+    imageAlt:
+      'The Yesterbox overview: the latest AI assessment and counts of recent, high-priority and needs-reply messages.',
+    order: 2,
+  },
+  {
+    slug: 'rag-chatbot',
+    name: 'RAG Chatbot',
+    kind: 'Retrieval-augmented Q&A',
+    summary:
+      'Ask questions of your own PDF, Word, Excel and ZIP files and get streamed answers cited by document and page.',
+    highlights: [
+      'View in PDF opens the cited page with the passage highlighted.',
+      'Refuses when the documents don’t cover the question.',
+      'Measured on a 407-page book: retrieval hit@5 100%, faithfulness 5.0/5.',
+    ],
+    stack: ['React', 'FastAPI', 'Python', 'Google sign-in'],
+    liveUrl: 'https://rag-chatbot.moosecodes.net',
+    sourceUrl: 'https://github.com/moosecodes/rag-qa-chatbot',
+    image: 'rag-chatbot.png',
+    imageAlt: 'A cited source opened in the PDF viewer, with the cited passage highlighted on page 9.',
+    origin: 'Started as Johns Hopkins coursework',
+    order: 3,
+  },
+  {
+    slug: 'talent-match',
+    name: 'Talent Match',
+    kind: 'AI resume screening',
+    summary:
+      'Pulls the real requirements out of a job description, then scores each resume 0–100 and ranks the candidates.',
+    highlights: [
+      'Strong matches, gaps, red flags and a recommendation for every candidate, with CSV export.',
+      'Builds an honest tailored resume with before and after fit scores.',
+      'Agrees with hand labels on 20 of 21 clear-cut cases.',
+    ],
+    stack: ['Python', 'FastAPI', 'React', 'OpenAI'],
+    liveUrl: 'https://talent.moosecodes.net',
+    sourceUrl: 'https://github.com/moosecodes/talent-match',
+    image: 'talent-match.png',
+    imageAlt:
+      'Talent Match demo results: 200 candidates screened, with the top candidates’ scores and matched requirements.',
+    origin: 'Started as Johns Hopkins coursework',
+    order: 4,
+  },
+  {
+    slug: 'secure-password-manager',
+    name: 'Secure Password Manager',
+    kind: 'Python · CLI and web',
+    summary: 'A Python password manager with a master-password vault, encrypted with Argon2id and AES-GCM.',
+    highlights: [
+      'Argon2id key derivation and AES-GCM 256-bit encryption, with a per-vault salt and nonce.',
+      'Strong password generator; add, rotate and delete entries with password history.',
+      'Atomic saves, a rotating security log, CLI and Flask interfaces, and a pytest suite.',
+    ],
+    stack: ['Python', 'Flask', 'Argon2id', 'AES-GCM', 'pytest'],
+    sourceUrl: 'https://github.com/moosecodes/secure-passwords-manager',
+    icon: 'lock',
+    order: 5,
+  },
+  {
+    slug: 'tiktok-live-liker',
+    name: 'TikTok Live Liker',
+    kind: 'Browser extension',
+    summary: 'A Chrome and Brave extension that runs configurable batches of likes on TikTok Live.',
+    highlights: [
+      'Count, timed and daily-goal modes, with pacing presets and randomized delays.',
+      'A side panel, per-creator profiles and caps, and session, daily and lifetime statistics with charts.',
+      'Runs only on TikTok Live pages, with no server and no credentials.',
+    ],
+    stack: ['JavaScript', 'Manifest V3', 'Chrome', 'Brave'],
+    sourceUrl: 'https://github.com/moosecodes/tt-liker',
+    icon: 'heart',
+    order: 6,
+  },
+];
+
+/** Projects in display order. */
+export const orderedProjects = (): Project[] => [...projects].sort((a, b) => a.order - b.order);

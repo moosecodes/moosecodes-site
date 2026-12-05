@@ -1,0 +1,77 @@
+/* Bold: big and colorful. Chunky grotesk type, thick outlines, hard offset
+   shadows, a saturated accent per card (neo-brutalist). */
+:root[data-theme='bold'] {
+  --color-bg: light-dark(#fff6df, #121016);
+  --color-surface: light-dark(#ffffff, #1e1a26);
+  --color-surface-2: light-dark(#fff0c7, #2a2534);
+  --color-text: light-dark(#111111, #f7f3ff);
+  --color-text-muted: light-dark(#3b3b3b, #cdc5dc);
+  --color-border: light-dark(#111111, #f7f3ff);
+  --color-accent: light-dark(#4a1fe0, #b9a4ff);
+  --color-on-accent: light-dark(#ffffff, #120a2a);
+  --color-link: light-dark(#4a1fe0, #c9b8ff);
+  --color-tag-bg: var(--color-bg);
+  --color-tag-text: var(--color-text);
+  --color-tag-border: var(--color-border);
+  --color-shadow: var(--color-border);
+  --color-selection: light-dark(#ffd23f, #5b3fd6);
+  --card-accent-1: light-dark(#ff6b4a, #ff8a6e);
+  --card-accent-2: light-dark(#29c98e, #45e0a5);
+  --card-accent-3: light-dark(#ffd23f, #ffdc66);
+  --card-accent-4: light-dark(#7aa2ff, #94b4ff);
+  --color-on-card-accent: #111111;
+  --pattern-bg: var(--card-accent);
+  --pattern-1: light-dark(rgb(17 17 17 / 0.14), rgb(17 17 17 / 0.18));
+  --pattern-2: #111111;
+  --pattern-icon-bg: light-dark(#ffffff, #1e1a26);
+  --pattern-icon: var(--color-text);
+
+  --font-body: 'Inter Variable', system-ui, sans-serif;
+  --font-heading: 'Space Grotesk Variable', system-ui, sans-serif;
+  --font-label: 'Space Grotesk Variable', system-ui, sans-serif;
+  --pitch-font: 'Space Grotesk Variable', system-ui, sans-serif;
+  --font-size-hero: clamp(3.2rem, 11vw + 1rem, 8rem);
+  --font-size-pitch: clamp(1.3rem, 2vw + 0.9rem, 2rem);
+  --font-size-h2: clamp(2rem, 4vw + 1rem, 3.6rem);
+  --font-size-h3: clamp(1.5rem, 1.2vw + 1.1rem, 2rem);
+  --font-size-h3-featured: clamp(2rem, 3vw + 1rem, 3rem);
+  --font-weight-heading: 700;
+  --font-weight-hero: 700;
+  --heading-tracking: -0.03em;
+  --hero-tracking: -0.055em;
+  --hero-case: uppercase;
+  --font-weight-label: 700;
+  --line-height-heading: 1;
+
+  --border-width: 3px;
+  --button-border-width: 3px;
+  --radius-card: 16px;
+  --radius-media: 10px;
+  --radius-button: 10px;
+  --radius-tag: 999px;
+  --shadow-card: 6px 6px 0 var(--color-shadow);
+  --shadow-card-hover: 10px 10px 0 var(--color-shadow);
+  --shadow-button: 3px 3px 0 var(--color-shadow);
+  --shadow-button-hover: 5px 5px 0 var(--color-shadow);
+  --card-hover-lift: -4px;
+  --focus-width: 4px;
+
+  --media-bg: var(--card-accent);
+  --media-padding: clamp(1rem, 3vw, 1.75rem);
+  --media-image-border: 3px solid #111111;
+  --rule: none;
+  --highlight-marker: '✦';
+  --highlight-marker-color: var(--color-text);
+}
+
+:root[data-theme='bold'] .project__media {
+  border-bottom: 3px solid var(--color-border);
+}
+
+@media (min-width: 60rem) {
+  :root[data-theme='bold'] .project--featured .project__media,
+  :root[data-theme='bold'] .project--wide .project__media {
+    border-bottom: 0;
+    border-right: 3px solid var(--color-border);
+  }
+}

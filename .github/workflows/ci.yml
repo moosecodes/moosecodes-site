@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call: # deploy.yml runs this on the tagged commit before deploying it
+    inputs:
+      ref:
+        description: "Git ref to check out (default: the triggering ref)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  site:
+    name: Site (types, lint, data and link checks, build, accessibility)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test # data file: URLs well-formed, images exist
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:a11y # axe in every theme and mode, production CSP, built-page link check
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  deploy-scripts:
+    name: Deploy scripts (shellcheck, harnesses)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - run: shellcheck deploy/deploy.sh deploy/remote-deploy.sh deploy/ci/moosecodes-ci-deploy deploy/ci/install-ci-access.sh deploy/ci/remote-install-ci.sh deploy/tests/*.sh
+      - run: deploy/tests/remote-deploy.test.sh
+      - run: deploy/tests/ci-deploy.test.sh
+
+  image:
+    name: Docker image and Caddy config
+    runs-on: ubuntu-latest
+    env:
+      MOOSECODES_VERSION: v0.0.0-ci
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Validate Caddy files
+        run: |
+          docker run --rm -v "$PWD/deploy:/cfg:ro" caddy:2.10.2-alpine sh -c '
+            caddy validate --adapter caddyfile --config /cfg/Caddyfile &&
+            caddy validate --adapter caddyfile --config /cfg/moosecodes.caddy'
+      - name: Validate compose file
+        run: docker compose -f deploy/compose.production.yaml config --quiet
+      - name: Build and start the container, locked down as in production
+        run: docker compose -f deploy/compose.production.yaml up -d --build
+      - name: Check health, version and headers
+        run: |
+          for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:8120/health >/dev/null && break; sleep 1; done
+          test "$(curl -fsS http://127.0.0.1:8120/health)" = ok
+          test "$(curl -fsS http://127.0.0.1:8120/version.txt)" = "$MOOSECODES_VERSION"
+          headers="$(curl -fsS -D - -o /dev/null http://127.0.0.1:8120/)"
+          echo "$headers"
+          for h in "Content-Security-Policy: default-src 'self'" "X-Content-Type-Options: nosniff" \
+                   "Referrer-Policy:" "Permissions-Policy:" "Cache-Control: no-cache"; do
+            grep -qiF "$h" <<<"$headers" || { echo "::error::missing header: $h"; exit 1; }
+          done
+          css="$(curl -fsS http://127.0.0.1:8120/ | grep -oE '/assets/[^"]+\.css' | head -1)"
+          curl -fsS -D - -o /dev/null "http://127.0.0.1:8120$css" | grep -qi "cache-control: public, max-age=31536000, immutable"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8120/no-such-page)" = 404
+      - name: Container logs
+        if: always()
+        run: docker compose -f deploy/compose.production.yaml logs --tail 50

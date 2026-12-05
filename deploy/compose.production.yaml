@@ -1,0 +1,36 @@
+# Production container for moosecodes.net.
+# Started by deploy/remote-deploy.sh from /opt/moosecodes/releases/<release>.
+#
+# Published only on 127.0.0.1: the edge Caddy (host network, /opt/edge) reaches it,
+# the internet can't. No env file and no volumes: the image is the whole release.
+name: moosecodes
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        RELEASE: ${MOOSECODES_VERSION:-dev}   # served at /version.txt
+    image: moosecodes-web:${MOOSECODES_VERSION:-latest}
+    ports:
+      - "${MOOSECODES_BIND:-127.0.0.1}:${MOOSECODES_PORT:-8120}:8080"
+    user: "65534:65534"
+    read_only: true
+    tmpfs:
+      # Caddy's XDG config/data dirs; with admin off and no TLS they stay nearly empty.
+      - /config:size=1m,uid=65534,gid=65534,mode=0700
+      - /data:size=1m,uid=65534,gid=65534,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 64
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
