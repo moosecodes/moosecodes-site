@@ -515,6 +515,16 @@ a:hover {
   content: var(--tag-suffix);
 }
 
+.project__fit {
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+}
+
+.project__fit-label {
+  margin-right: var(--space-2);
+  color: var(--color-accent);
+}
+
 .project__origin {
   font-size: var(--font-size-small);
   color: var(--color-text-muted);

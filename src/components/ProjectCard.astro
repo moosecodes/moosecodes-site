@@ -57,6 +57,7 @@ const headingId = `project-${p.slug}`;
       {p.kind && <p class="project__kind label">{p.kind}</p>}
     </div>
     <p class="project__summary">{p.summary}</p>
+    <p class="project__fit"><span class="project__fit-label label">Best fit</span> {p.bestFit}</p>
     <ul class="project__highlights plain">
       {p.highlights.map((h) => <li>{h}</li>)}
     </ul>
