@@ -64,6 +64,8 @@
   --highlight-marker: '>';
   --highlight-marker-color: var(--card-accent);
   --cursor-display: inline-block;
+  --rain: on;
+  --rain-color: light-dark(rgb(5 107 74 / 0.2), rgb(74 222 154 / 0.34));
 }
 
 :root[data-theme='terminal'] .tag {

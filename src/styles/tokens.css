@@ -131,6 +131,8 @@
   --highlight-marker-color: var(--color-accent);
   --rule: var(--border-width) solid var(--color-border);
   --cursor-display: none; /* a blinking cursor after the pitch */
+  /* Falling characters behind the hero: on or off (scripts/rain.js reads it). */
+  --rain: off;
 
   /* ---------- motion ---------- */
   --duration: 180ms;

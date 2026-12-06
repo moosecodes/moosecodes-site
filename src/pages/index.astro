@@ -8,6 +8,7 @@ import { orderedProjects } from '../data/projects';
 import { site } from '../data/site';
 import { isPlaceholder, str } from '../lib/text';
 import { SHOW_THEME_SWITCHER } from '../config';
+import rainScript from '../scripts/rain.js?url';
 
 const projects = orderedProjects();
 // In the two-column grid, an odd number of regular cards would leave a hole next to
@@ -36,17 +37,20 @@ const showContact = !contactIsReal || str(site.contact.href) !== site.github;
   </header>
 
   <main id="main">
-    <section class="hero container" aria-labelledby="hero-name">
-      <div class="hero__inner">
-        <p class="hero__eyebrow label"><T value={site.role} /></p>
-        <h1 class="hero__name" id="hero-name"><T value={site.name} /></h1>
-        <p class="hero__pitch"><T value={site.pitch} /></p>
-        <div class="hero__actions">
-          <a class="button button--primary" href="#projects">See the projects</a>
-          <a class="button" href={site.github}><Icon name="github" />GitHub</a>
+    <div class="hero-band">
+      <canvas class="rain" id="rain" aria-hidden="true" hidden></canvas>
+      <section class="hero container" aria-labelledby="hero-name">
+        <div class="hero__inner">
+          <p class="hero__eyebrow label"><T value={site.role} /></p>
+          <h1 class="hero__name" id="hero-name"><T value={site.name} /></h1>
+          <p class="hero__pitch"><T value={site.pitch} /></p>
+          <div class="hero__actions">
+            <a class="button button--primary" href="#projects">See the projects</a>
+            <a class="button" href={site.github}><Icon name="github" />GitHub</a>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <section class="section container" id="projects" aria-labelledby="projects-title">
       <div class="section__header">
@@ -105,4 +109,5 @@ const showContact = !contactIsReal || str(site.contact.href) !== site.github;
   </footer>
 
   {SHOW_THEME_SWITCHER && <ThemeSwitcher />}
+  <script is:inline defer src={rainScript}></script>
 </Base>
