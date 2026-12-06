@@ -108,6 +108,7 @@
   /* ---------- layout ---------- */
   --projects-columns: 2;
   --media-aspect: 16 / 10;
+  --media-aspect-featured: 21 / 9; /* the featured card's wide image, >= 60rem */
   --media-padding: 0;
   --media-bg: var(--color-surface-2);
   --media-border: none;
