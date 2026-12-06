@@ -4,6 +4,7 @@
  * - Add a project: add an entry (give it the next `order`).
  * - Reorder: change the `order` numbers (lowest first).
  * - Put one live: add its `liveUrl`. Until then its card shows only the Source link.
+ * - Best fit: `bestFit`, the kind of role the project speaks to most, shown on the card.
  * - AI / ML skills: optional `aiSkills`, shown under their own heading on the card.
  *   Keep each one to something the project's README shows.
  * - Screenshot: put the file in src/assets/projects/ and set `image` to its file
@@ -22,6 +23,8 @@ export interface Project {
   kind?: string;
   /** One sentence. */
   summary: string;
+  /** The role this project best shows you can do, e.g. "AI Engineer · agentic systems". */
+  bestFit: string;
   /** Two or three short points. */
   highlights: string[];
   /** Optional: two to four AI / ML skills the project shows, for the "AI / ML skills" list. */
@@ -51,6 +54,7 @@ export const projects: Project[] = [
     kind: 'Multi-agent AI · SaaS',
     summary:
       'AI competitor analysis: a team of agents researches a company and its rivals on the live web, then writes a cited report that is fact-checked claim by claim.',
+    bestFit: 'AI Engineer · multi-agent systems and LLM evaluation',
     highlights: [
       'Parallel LangGraph agents research every company at once, and a fact-checker tests each claim against its source.',
       'About 98 s and $0.43 a report. 85% of claims are backed by their sources as first written; an independent judge supports 82%.',
@@ -76,6 +80,7 @@ export const projects: Project[] = [
     kind: 'AI assistant · Gmail',
     summary:
       'AI-assisted Gmail review that prioritizes recent mail, pulls out requests and deadlines, and drafts replies you can edit.',
+    bestFit: 'Applied AI / AI Product Engineer · LLM features in a product',
     highlights: [
       'It never sends email: you deliberately save a Gmail draft.',
       'Extracts requests and deadlines from each message and proposes an editable reply.',
@@ -93,6 +98,7 @@ export const projects: Project[] = [
     image: 'yesterbox.png',
     imageAlt:
       'The Yesterbox overview: the latest AI assessment and counts of recent, high-priority and needs-reply messages.',
+    origin: 'Started as Johns Hopkins coursework',
     order: 2,
   },
   {
@@ -101,6 +107,7 @@ export const projects: Project[] = [
     kind: 'Retrieval-augmented Q&A',
     summary:
       'Ask questions of your own PDF, Word, Excel and ZIP files and get streamed answers cited by document and page.',
+    bestFit: 'ML / AI Engineer · retrieval, search and RAG',
     highlights: [
       'View in PDF opens the cited page with the passage highlighted.',
       'Refuses when the documents don’t cover the question.',
@@ -126,6 +133,7 @@ export const projects: Project[] = [
     kind: 'AI resume screening',
     summary:
       'Pulls the real requirements out of a job description, then scores each resume 0–100 and ranks the candidates.',
+    bestFit: 'Applied LLM Engineer · structured extraction and model evaluation',
     highlights: [
       'Strong matches, gaps, red flags and a recommendation for every candidate, with CSV export.',
       'Builds an honest tailored resume with before and after fit scores.',
@@ -151,6 +159,7 @@ export const projects: Project[] = [
     name: 'Secure Password Manager',
     kind: 'Python · CLI and web',
     summary: 'A Python password manager with a master-password vault, encrypted with Argon2id and AES-GCM.',
+    bestFit: 'Backend / Security Engineer · Python and cryptography',
     highlights: [
       'Argon2id key derivation and AES-GCM 256-bit encryption, with a per-vault salt and nonce.',
       'Strong password generator; add, rotate and delete entries with password history.',
@@ -166,6 +175,7 @@ export const projects: Project[] = [
     name: 'TikTok Live Liker',
     kind: 'Browser extension',
     summary: 'A Chrome and Brave extension that runs configurable batches of likes on TikTok Live.',
+    bestFit: 'Frontend Engineer · browser extensions',
     highlights: [
       'Count, timed and daily-goal modes, with pacing presets and randomized delays.',
       'A side panel, per-creator profiles and caps, and session, daily and lifetime statistics with charts.',

@@ -40,6 +40,7 @@ describe('projects', () => {
       expect(p.highlights.length).toBeGreaterThanOrEqual(2);
       expect(p.highlights.length).toBeLessThanOrEqual(3);
       for (const h of p.highlights) expect(h.trim()).not.toBe('');
+      expect(p.bestFit.trim()).not.toBe('');
       if (p.aiSkills) {
         expect(p.aiSkills.length).toBeGreaterThanOrEqual(2);
         expect(p.aiSkills.length).toBeLessThanOrEqual(4);
