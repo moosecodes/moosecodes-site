@@ -373,10 +373,6 @@ a:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .project--featured .project__frame {
-    aspect-ratio: var(--media-aspect-featured);
-  }
-
   .project--featured .project__body {
     padding: var(--card-padding-featured, var(--card-padding));
     display: grid;
@@ -441,6 +437,10 @@ a:hover {
   border-radius: var(--radius-media);
   box-shadow: var(--media-image-shadow);
   background: var(--color-surface);
+}
+
+.project--featured .project__frame {
+  aspect-ratio: var(--media-aspect-featured);
 }
 
 .project__frame img,

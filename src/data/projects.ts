@@ -70,7 +70,8 @@ export const projects: Project[] = [
     liveUrl: 'https://compete.moosecodes.net',
     sourceUrl: 'https://github.com/moosecodes/competitor-analysis',
     image: 'compete.png',
-    imageAlt: 'A Compete sample report in dark mode: the company summary, research figures and the fact-check result.',
+    imageAlt:
+      'Competitive positioning from a Compete report: a radar chart of Anthropic PBC against Google DeepMind on six dimensions, and every company ranked by average score.',
     order: 1,
     featured: true,
   },
