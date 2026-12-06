@@ -37,3 +37,18 @@ for (const theme of THEMES) {
     expect(consoleErrors).toEqual([]);
   });
 }
+
+test('terminal with motion allowed: the falling characters run under the production policy', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
+  await page.goto('/?theme=terminal');
+  await expect(page.locator('#rain')).toBeVisible({ timeout: 5000 });
+  await page.waitForTimeout(500);
+  const violations = await page.evaluate(() => (window as unknown as { __cspViolations: string[] }).__cspViolations);
+  expect(violations).toEqual([]);
+  expect(errors).toEqual([]);
+});
