@@ -28,7 +28,7 @@ export interface Site {
 export const site: Site = {
   url: 'https://moosecodes.net',
   handle: 'moosecodes',
-  name: 'Mustafa Ishaq',
+  name: 'Moose Codes',
   role: 'Software developer',
   pitch: 'I build AI products that are measured, tested and deployed.',
   bio: [
