@@ -40,6 +40,11 @@ describe('projects', () => {
       expect(p.highlights.length).toBeGreaterThanOrEqual(2);
       expect(p.highlights.length).toBeLessThanOrEqual(3);
       for (const h of p.highlights) expect(h.trim()).not.toBe('');
+      if (p.aiSkills) {
+        expect(p.aiSkills.length).toBeGreaterThanOrEqual(2);
+        expect(p.aiSkills.length).toBeLessThanOrEqual(4);
+        for (const s of p.aiSkills) expect(s.trim()).not.toBe('');
+      }
       expect(p.stack.length).toBeGreaterThan(0);
       expect(new Set(p.stack).size, 'duplicate stack tag').toBe(p.stack.length);
     });

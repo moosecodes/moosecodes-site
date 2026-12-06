@@ -60,6 +60,16 @@ const headingId = `project-${p.slug}`;
     <ul class="project__highlights plain">
       {p.highlights.map((h) => <li>{h}</li>)}
     </ul>
+    {
+      p.aiSkills?.length && (
+        <div class="project__skills">
+          <h4 class="project__skills-title label" id={`${headingId}-ai`}>AI / ML skills</h4>
+          <ul class="project__highlights plain" aria-labelledby={`${headingId}-ai`}>
+            {p.aiSkills.map((s) => <li>{s}</li>)}
+          </ul>
+        </div>
+      )
+    }
     <ul class="project__stack plain" aria-label={`${p.name} is built with`}>
       {p.stack.map((s) => <li class="tag">{s}</li>)}
     </ul>
