@@ -11,7 +11,7 @@ import '../styles/themes/terminal.css';
 import '../styles/themes/bold.css';
 import '../styles/themes/warm.css';
 import '../styles/base.css';
-import { DEFAULT_THEME, THEMES } from '../config';
+import { DARK_ONLY_THEMES, DEFAULT_THEME, THEMES } from '../config';
 // Emitted as a hashed file in /assets (cacheable forever), loaded as a blocking
 // same-origin script so ?theme= applies before first paint.
 import themeScript from '../scripts/theme.js?url';
@@ -34,7 +34,7 @@ const ogImage = new URL('/og.png', site).href;
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content={DARK_ONLY_THEMES.includes(DEFAULT_THEME) ? 'dark' : 'light dark'} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
