@@ -34,6 +34,7 @@ body {
 h1,
 h2,
 h3,
+h4,
 p,
 ul,
 figure {
@@ -477,6 +478,15 @@ a:hover {
   content: var(--highlight-marker);
   color: var(--highlight-marker-color);
   font-weight: var(--font-weight-label);
+}
+
+.project__skills {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.project__skills-title {
+  color: var(--color-accent);
 }
 
 .project__stack {
