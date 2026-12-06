@@ -31,6 +31,15 @@ test('mode override: ?mode=dark wins over a light system setting', async ({ page
   expect(bg).toBe('rgb(27, 20, 16)');
 });
 
+test('terminal is always dark, even with a light system setting or ?mode=light', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  for (const url of ['/?theme=terminal', '/?theme=terminal&mode=light']) {
+    await page.goto(url);
+    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(bg, url).toBe('rgb(10, 14, 12)');
+  }
+});
+
 test('an unknown ?theme= keeps the default theme', async ({ page }) => {
   await page.goto('/?theme=nope');
   const theme = await page.locator('html').getAttribute('data-theme');

@@ -14,6 +14,12 @@ export const THEME_LABELS: Record<ThemeName, string> = {
   warm: 'Warm',
 };
 
+/**
+ * Themes that are always dark, whatever the visitor's system setting or ?mode=.
+ * (Their CSS sets color-scheme: dark; this list sets the matching <meta>.)
+ */
+export const DARK_ONLY_THEMES: readonly ThemeName[] = ['terminal'];
+
 /** The theme visitors get. Change this one line to pick the production theme. */
 export const DEFAULT_THEME: ThemeName = 'terminal';
 
