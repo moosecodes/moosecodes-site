@@ -70,7 +70,7 @@ export const projects: Project[] = [
     liveUrl: 'https://compete.moosecodes.net',
     sourceUrl: 'https://github.com/moosecodes/competitor-analysis',
     image: 'compete.png',
-    imageAlt: 'A Compete sample report: the company summary, research figures and a fact-check note.',
+    imageAlt: 'A Compete sample report in dark mode: the company summary, research figures and the fact-check result.',
     order: 1,
     featured: true,
   },
@@ -123,7 +123,8 @@ export const projects: Project[] = [
     liveUrl: 'https://rag-chatbot.moosecodes.net',
     sourceUrl: 'https://github.com/moosecodes/rag-qa-chatbot',
     image: 'rag-chatbot.png',
-    imageAlt: 'A cited source opened in the PDF viewer, with the cited passage highlighted on page 9.',
+    imageAlt:
+      'The RAG Chatbot demo: a question about comparing two classifiers, a cited answer, and the sources panel with relevance scores.',
     origin: 'Started as Johns Hopkins coursework',
     order: 3,
   },
@@ -150,7 +151,7 @@ export const projects: Project[] = [
     sourceUrl: 'https://github.com/moosecodes/talent-match',
     image: 'talent-match.png',
     imageAlt:
-      'Talent Match demo results: 200 candidates screened, with the top candidates’ scores and matched requirements.',
+      'Talent Match demo results: 200 candidates screened for a Senior/Staff AI Engineer role, with the top three candidates’ scores.',
     origin: 'Started as Johns Hopkins coursework',
     order: 4,
   },
