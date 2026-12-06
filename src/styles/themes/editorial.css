@@ -57,6 +57,7 @@
 @media (min-width: 60rem) {
   :root[data-theme='editorial'] {
     --card-padding: 0 0 0 var(--space-6);
+    --card-padding-featured: var(--space-6) 0 0; /* text below the image, not beside it */
   }
 
   :root[data-theme='editorial'] .project:nth-child(even) .project__body {

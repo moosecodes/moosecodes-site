@@ -69,7 +69,6 @@
 }
 
 @media (min-width: 60rem) {
-  :root[data-theme='bold'] .project--featured .project__media,
   :root[data-theme='bold'] .project--wide .project__media {
     border-bottom: 0;
     border-right: 3px solid var(--color-border);

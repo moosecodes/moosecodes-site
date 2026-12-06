@@ -364,9 +364,31 @@ a:hover {
     grid-template-columns: var(--card-columns-wide);
   }
 
-  .project--featured,
   .project--wide {
     grid-template-columns: var(--card-columns-featured);
+  }
+
+  /* The featured card stacks: a wide image on top, then the text in two columns. */
+  .project--featured {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project--featured .project__frame {
+    aspect-ratio: var(--media-aspect-featured);
+  }
+
+  .project--featured .project__body {
+    padding: var(--card-padding-featured, var(--card-padding));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-4) var(--space-7);
+  }
+
+  .project--featured .project__main,
+  .project--featured .project__aside {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
   }
 
   .project:nth-child(even) .project__media {
@@ -437,6 +459,13 @@ a:hover {
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--card-padding);
+}
+
+/* Two groups of the card's text. They only lay out as columns in the featured card;
+   elsewhere their children flow straight into .project__body. */
+.project__main,
+.project__aside {
+  display: contents;
 }
 
 .project__heading {

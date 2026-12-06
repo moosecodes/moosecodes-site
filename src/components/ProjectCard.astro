@@ -20,11 +20,14 @@ const images = import.meta.glob<{ default: ImageMetadata }>('../assets/projects/
 const image = p.image ? images[`../assets/projects/${p.image}`]?.default : undefined;
 if (p.image && !image) throw new Error(`${p.slug}: image src/assets/projects/${p.image} not found`);
 
-// Image slot widths: featured cards are ~60% of the 72rem container on wide screens,
-// other cards ~50% (or ~55% of a row in the one-column editorial layout).
-const sizes = p.featured || wide
-  ? '(min-width: 72rem) 680px, (min-width: 60rem) 58vw, 94vw'
-  : '(min-width: 72rem) 620px, (min-width: 48rem) 50vw, 94vw';
+// Image slot widths: the featured card's image spans the whole 72rem container on wide
+// screens; a wide (last, unpaired) card's is ~58%; other cards ~50% (or ~55% of a row in
+// the one-column editorial layout).
+const sizes = p.featured
+  ? '(min-width: 72rem) 1152px, 94vw'
+  : wide
+    ? '(min-width: 72rem) 680px, (min-width: 60rem) 58vw, 94vw'
+    : '(min-width: 72rem) 620px, (min-width: 48rem) 50vw, 94vw';
 const headingId = `project-${p.slug}`;
 ---
 
@@ -38,7 +41,7 @@ const headingId = `project-${p.slug}`;
             alt={p.imageAlt ?? ''}
             formats={['avif', 'webp']}
             fallbackFormat="webp"
-            widths={[400, 640, 960, 1280].filter((w) => w <= image.width)}
+            widths={[400, 640, 960, 1280, 1600].filter((w) => w <= image.width)}
             sizes={sizes}
             loading={eager ? 'eager' : 'lazy'}
             fetchpriority={eager ? 'high' : 'auto'}
@@ -52,42 +55,46 @@ const headingId = `project-${p.slug}`;
     </div>
   </div>
   <div class="project__body">
-    <div class="project__heading">
-      <h3 class="project__name" id={headingId}>{p.name}</h3>
-      {p.kind && <p class="project__kind label">{p.kind}</p>}
+    <div class="project__main">
+      <div class="project__heading">
+        <h3 class="project__name" id={headingId}>{p.name}</h3>
+        {p.kind && <p class="project__kind label">{p.kind}</p>}
+      </div>
+      <p class="project__summary">{p.summary}</p>
+      <p class="project__fit"><span class="project__fit-label label">Best fit</span> {p.bestFit}</p>
+      <ul class="project__highlights plain">
+        {p.highlights.map((h) => <li>{h}</li>)}
+      </ul>
     </div>
-    <p class="project__summary">{p.summary}</p>
-    <p class="project__fit"><span class="project__fit-label label">Best fit</span> {p.bestFit}</p>
-    <ul class="project__highlights plain">
-      {p.highlights.map((h) => <li>{h}</li>)}
-    </ul>
-    {
-      p.aiSkills?.length && (
-        <div class="project__skills">
-          <h4 class="project__skills-title label" id={`${headingId}-ai`}>AI / ML skills</h4>
-          <ul class="project__highlights plain" aria-labelledby={`${headingId}-ai`}>
-            {p.aiSkills.map((s) => <li>{s}</li>)}
-          </ul>
-        </div>
-      )
-    }
-    <ul class="project__stack plain" aria-label={`${p.name} is built with`}>
-      {p.stack.map((s) => <li class="tag">{s}</li>)}
-    </ul>
-    {p.origin && <p class="project__origin">{p.origin}</p>}
-    <div class="project__links">
+    <div class="project__aside">
       {
-        p.liveUrl && (
-          <a class="button button--primary" href={p.liveUrl}>
-            Live site<span class="visually-hidden">: {p.name}</span>
-            <Icon name="external" />
-          </a>
+        p.aiSkills?.length && (
+          <div class="project__skills">
+            <h4 class="project__skills-title label" id={`${headingId}-ai`}>AI / ML skills</h4>
+            <ul class="project__highlights plain" aria-labelledby={`${headingId}-ai`}>
+              {p.aiSkills.map((s) => <li>{s}</li>)}
+            </ul>
+          </div>
         )
       }
-      <a class="button" href={p.sourceUrl}>
-        <Icon name="github" />
-        Source<span class="visually-hidden"> code of {p.name} on GitHub</span>
-      </a>
+      <ul class="project__stack plain" aria-label={`${p.name} is built with`}>
+        {p.stack.map((s) => <li class="tag">{s}</li>)}
+      </ul>
+      {p.origin && <p class="project__origin">{p.origin}</p>}
+      <div class="project__links">
+        {
+          p.liveUrl && (
+            <a class="button button--primary" href={p.liveUrl}>
+              Live site<span class="visually-hidden">: {p.name}</span>
+              <Icon name="external" />
+            </a>
+          )
+        }
+        <a class="button" href={p.sourceUrl}>
+          <Icon name="github" />
+          Source<span class="visually-hidden"> code of {p.name} on GitHub</span>
+        </a>
+      </div>
     </div>
   </div>
 </article>
