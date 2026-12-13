@@ -29,11 +29,15 @@ const sizes = p.featured
     ? '(min-width: 72rem) 680px, (min-width: 60rem) 58vw, 94vw'
     : '(min-width: 72rem) 620px, (min-width: 48rem) 50vw, 94vw';
 const headingId = `project-${p.slug}`;
+// The image links to the live app too. It's out of the tab order: the "Live site" button
+// is the keyboard route to the same place.
+const Frame = p.liveUrl ? 'a' : 'div';
+const frameLink = p.liveUrl ? { href: p.liveUrl, tabindex: -1 } : {};
 ---
 
 <article class:list={['project', { 'project--featured': p.featured, 'project--wide': wide }]} id={p.slug} aria-labelledby={headingId}>
   <div class="project__media">
-    <div class="project__frame">
+    <Frame class:list={['project__frame', { 'project__frame--link': p.liveUrl }]} {...frameLink}>
       {
         image ? (
           <Picture
@@ -52,7 +56,7 @@ const headingId = `project-${p.slug}`;
           <ProjectPattern slug={p.slug} icon={p.icon} />
         )
       }
-    </div>
+    </Frame>
   </div>
   <div class="project__body">
     <div class="project__main">

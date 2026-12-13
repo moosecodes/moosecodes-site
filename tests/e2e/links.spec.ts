@@ -52,6 +52,19 @@ test('projects without a live URL show only a Source link', async ({ page }) => 
   }
 });
 
+test('a project image links to its live app, and stays out of the tab order', async ({ page }) => {
+  await page.goto('/');
+  for (const p of projects) {
+    const frame = page.locator(`article#${p.slug} .project__frame`);
+    if (p.liveUrl) {
+      await expect(frame).toHaveAttribute('href', p.liveUrl);
+      await expect(frame).toHaveAttribute('tabindex', '-1');
+    } else {
+      await expect(frame).not.toHaveAttribute('href');
+    }
+  }
+});
+
 test('images below the fold are lazy, and served as AVIF/WebP', async ({ page }) => {
   await page.goto('/');
   const imgs = await page.$$eval('article img', (els) =>
