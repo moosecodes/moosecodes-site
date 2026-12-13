@@ -630,6 +630,7 @@ a:hover {
 
 .about__bio {
   display: grid;
+  align-content: start;
   gap: var(--space-4);
   font-size: var(--font-size-pitch);
   font-family: var(--pitch-font);
@@ -639,6 +640,7 @@ a:hover {
 .about__approach {
   display: grid;
   gap: var(--space-5);
+  align-content: start;
 }
 
 .about__approach h3 {
