@@ -98,7 +98,7 @@ export const projects: Project[] = [
     sourceUrl: 'https://github.com/moosecodes/midterm-proj-yesterbox',
     image: 'yesterbox.png',
     imageAlt:
-      'The Yesterbox overview: the latest AI assessment and counts of recent, high-priority and needs-reply messages.',
+      'The Yesterbox sign-in page: “Make room for what matters”, a Continue with Google button and the promise that it never sends email.',
     origin: 'Started as Johns Hopkins coursework',
     order: 2,
   },
@@ -157,6 +157,30 @@ export const projects: Project[] = [
     order: 4,
   },
   {
+    slug: 'tiktok-hangman',
+    name: 'TikTok LIVE Hangman',
+    kind: 'Live-stream game',
+    summary:
+      'Hangman played by a TikTok LIVE audience: viewers guess letters in chat, and the game runs as a 16:9 overlay in LIVE Studio.',
+    bestFit: 'Full-stack Engineer · real-time apps',
+    highlights: [
+      'A Node server reads live chat and keeps the overlay and a separate control panel in sync over WebSockets.',
+      'Per-viewer cooldowns, typo-tolerant solves, and per-stream and all-time scoreboards.',
+      'Builds new subjects from a Tavily web search, including phrases and clues from the past day’s news.',
+    ],
+    aiSkills: [
+      'A local LLM co-host on Ollama: short commentary after big moments and three graded hints per round.',
+      'Output guardrails: the model never sees the answer mid-round, and any line containing an answer word is discarded.',
+      'Graceful degradation: if the model is slow, missing or fails, the game carries on without it.',
+    ],
+    stack: ['Node.js', 'WebSockets', 'Ollama', 'Tavily', 'node:test'],
+    sourceUrl: 'https://github.com/moosecodes/tiktok-hangman',
+    image: 'hangman.png',
+    imageAlt:
+      'The Hangman stream overlay mid-round: the idiom PIECE OF CAKE partly revealed, the hangman drawing, lives left, the latest guesses and a scoreboard.',
+    order: 5,
+  },
+  {
     slug: 'secure-password-manager',
     name: 'Secure Password Manager',
     kind: 'Python · CLI and web',
@@ -170,7 +194,7 @@ export const projects: Project[] = [
     stack: ['Python', 'Flask', 'Argon2id', 'AES-GCM', 'pytest'],
     sourceUrl: 'https://github.com/moosecodes/secure-passwords-manager',
     icon: 'lock',
-    order: 5,
+    order: 6,
   },
   {
     slug: 'tiktok-live-liker',
@@ -186,7 +210,7 @@ export const projects: Project[] = [
     stack: ['JavaScript', 'Manifest V3', 'Chrome', 'Brave'],
     sourceUrl: 'https://github.com/moosecodes/tt-liker',
     icon: 'heart',
-    order: 6,
+    order: 7,
   },
 ];
 
