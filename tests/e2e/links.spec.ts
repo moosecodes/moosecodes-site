@@ -41,12 +41,12 @@ test('every external link comes from the data files', async ({ page }) => {
   for (const href of hrefs) expect(allowed.has(href), href).toBe(true);
 });
 
-test('projects without a live URL show only a Source link', async ({ page }) => {
+test('the live link uses its label, and projects without one show only a Source link', async ({ page }) => {
   await page.goto('/');
   for (const p of projects) {
     const card = page.locator(`article#${p.slug}`);
     await expect(card.getByRole('link', { name: /Source/ })).toHaveAttribute('href', p.sourceUrl);
-    const live = card.getByRole('link', { name: /Live site/ });
+    const live = card.getByRole('link', { name: new RegExp(`^${p.liveLabel ?? 'Live site'}`) });
     if (p.liveUrl) await expect(live).toHaveAttribute('href', p.liveUrl);
     else await expect(live).toHaveCount(0);
   }

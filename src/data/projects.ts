@@ -4,6 +4,7 @@
  * - Add a project: add an entry (give it the next `order`).
  * - Reorder: change the `order` numbers (lowest first).
  * - Put one live: add its `liveUrl`. Until then its card shows only the Source link.
+ *   `liveLabel` changes the button's text (default "Live site"), e.g. for a store listing.
  * - Best fit: `bestFit`, the kind of role the project speaks to most, shown on the card.
  * - AI / ML skills: optional `aiSkills`, shown under their own heading on the card.
  *   Keep each one to something the project's README shows.
@@ -32,6 +33,8 @@ export interface Project {
   stack: string[];
   /** https URL of the running app. Leave out until it is live. */
   liveUrl?: string;
+  /** The live link's button text. Default "Live site". */
+  liveLabel?: string;
   sourceUrl: string;
   /** File name in src/assets/projects/. */
   image?: string;
@@ -208,6 +211,8 @@ export const projects: Project[] = [
       'Runs only on TikTok Live pages, with no server and no credentials.',
     ],
     stack: ['JavaScript', 'Manifest V3', 'Chrome', 'Brave'],
+    liveUrl: 'https://chromewebstore.google.com/detail/tiktok-auto-liker/komoaajjeiaimmcmfbofpfdckiimmgag',
+    liveLabel: 'Chrome Web Store',
     sourceUrl: 'https://github.com/moosecodes/tt-liker',
     icon: 'heart',
     order: 7,

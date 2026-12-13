@@ -29,10 +29,13 @@ const sizes = p.featured
     ? '(min-width: 72rem) 680px, (min-width: 60rem) 58vw, 94vw'
     : '(min-width: 72rem) 620px, (min-width: 48rem) 50vw, 94vw';
 const headingId = `project-${p.slug}`;
-// The image links to the live app too. It's out of the tab order: the "Live site" button
+// The image links to the live app too. It's out of the tab order: the live link's button
 // is the keyboard route to the same place.
 const Frame = p.liveUrl ? 'a' : 'div';
-const frameLink = p.liveUrl ? { href: p.liveUrl, tabindex: -1 } : {};
+// A screenshot's alt text names the link; the pattern (no screenshot) needs a label.
+const frameLink = p.liveUrl
+  ? { href: p.liveUrl, tabindex: -1, 'aria-label': image ? undefined : `${p.name} (${p.liveLabel ?? 'live site'})` }
+  : {};
 ---
 
 <article class:list={['project', { 'project--featured': p.featured, 'project--wide': wide }]} id={p.slug} aria-labelledby={headingId}>
@@ -89,7 +92,7 @@ const frameLink = p.liveUrl ? { href: p.liveUrl, tabindex: -1 } : {};
         {
           p.liveUrl && (
             <a class="button button--primary" href={p.liveUrl}>
-              Live site<span class="visually-hidden">: {p.name}</span>
+              {p.liveLabel ?? 'Live site'}<span class="visually-hidden">: {p.name}</span>
               <Icon name="external" />
             </a>
           )
