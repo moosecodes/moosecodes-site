@@ -12,6 +12,7 @@ services:
       dockerfile: deploy/Dockerfile
       args:
         RELEASE: ${MOOSECODES_VERSION:-dev}   # served at /version.txt
+        REGISTRY: ${MOOSECODES_REGISTRY:-docker.io/library}   # base images; CI uses the ECR mirror
     image: moosecodes-web:${MOOSECODES_VERSION:-latest}
     ports:
       - "${MOOSECODES_BIND:-127.0.0.1}:${MOOSECODES_PORT:-8120}:8080"

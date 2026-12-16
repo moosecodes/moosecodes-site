@@ -1,6 +1,11 @@
 # The moosecodes.net web image: the static Astro build, served by Caddy as an
 # unprivileged user. Built from the repo root by deploy/compose.production.yaml.
-FROM node:24-alpine AS build
+#
+# REGISTRY is where the base images come from: Docker Hub by default (the droplet),
+# the same official images on the ECR Public mirror in CI (Docker Hub rate-limits
+# GitHub's runners). Set it with MOOSECODES_REGISTRY.
+ARG REGISTRY=docker.io/library
+FROM ${REGISTRY}/node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # The build needs only runtime dependencies (astro, sharp, fonts); tests run in CI.
@@ -13,7 +18,7 @@ RUN npm run build
 ARG RELEASE=dev
 RUN printf '%s\n' "$RELEASE" > dist/version.txt
 
-FROM caddy:2.10.2-alpine
+FROM ${REGISTRY}/caddy:2.10.2-alpine
 # The image's caddy binary carries cap_net_bind_service (to bind :80). This container
 # listens on 8080 and runs with no-new-privileges and every capability dropped, where
 # the kernel refuses to exec a binary with file capabilities: remove it.

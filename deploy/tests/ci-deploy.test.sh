@@ -12,7 +12,7 @@ set -euo pipefail
 
 if [ "${INSIDE_TEST_CONTAINER:-}" != "1" ]; then
   cd "$(dirname "$0")/../.."
-  exec docker run --rm -e INSIDE_TEST_CONTAINER=1 -v "$PWD:/src:ro" debian:stable-slim \
+  exec docker run --rm -e INSIDE_TEST_CONTAINER=1 -v "$PWD:/src:ro" "${MOOSECODES_REGISTRY:-docker.io/library}/debian:stable-slim" \
     bash /src/deploy/tests/ci-deploy.test.sh
 fi
 

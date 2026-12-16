@@ -14,6 +14,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Pull official images from the ECR Public mirror: Docker Hub rate-limits GitHub's
+  # runners. Read by the Caddy check, deploy/tests/*.test.sh and the compose build.
+  MOOSECODES_REGISTRY: public.ecr.aws/docker/library
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -66,7 +71,7 @@ jobs:
           ref: ${{ inputs.ref }}
       - name: Validate Caddy files
         run: |
-          docker run --rm -v "$PWD/deploy:/cfg:ro" caddy:2.10.2-alpine sh -c '
+          docker run --rm -v "$PWD/deploy:/cfg:ro" "$MOOSECODES_REGISTRY/caddy:2.10.2-alpine" sh -c '
             caddy validate --adapter caddyfile --config /cfg/Caddyfile &&
             caddy validate --adapter caddyfile --config /cfg/moosecodes.caddy'
       - name: Validate compose file
