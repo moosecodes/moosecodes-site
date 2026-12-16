@@ -34,11 +34,10 @@ describe('projects', () => {
   });
 
   describe.each(projects.map((p) => [p.slug, p] as const))('%s', (_slug, p) => {
-    it('has a name, a one-sentence summary, 2-3 highlights and a stack', () => {
+    it('has a name, a one-sentence summary, 2 highlights and a stack', () => {
       expect(p.name.trim()).not.toBe('');
       expect(p.summary.trim()).not.toBe('');
-      expect(p.highlights.length).toBeGreaterThanOrEqual(2);
-      expect(p.highlights.length).toBeLessThanOrEqual(3);
+      expect(p.highlights.length).toBe(2);
       for (const h of p.highlights) expect(h.trim()).not.toBe('');
       expect(p.bestFit.trim()).not.toBe('');
       if (p.aiSkills) {

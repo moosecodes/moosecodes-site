@@ -6,7 +6,7 @@
  * - Put one live: add its `liveUrl`. Until then its card shows only the Source link.
  *   `liveLabel` changes the button's text (default "Live site"), e.g. for a store listing.
  * - Best fit: `bestFit`, the kind of role the project speaks to most, shown on the card.
- * - AI / ML skills: optional `aiSkills`, shown under their own heading on the card.
+ * - AI / ML skills: optional `aiSkills`, shown in their own section on the card (open, and collapsible).
  *   Keep each one to something the project's README shows.
  * - Screenshot: put the file in src/assets/projects/ and set `image` to its file
  *   name, with `imageAlt`. Without one, the card shows a pattern and `icon`.
@@ -26,7 +26,7 @@ export interface Project {
   summary: string;
   /** The role this project best shows you can do, e.g. "AI Engineer · agentic systems". */
   bestFit: string;
-  /** Two or three short points. */
+  /** Two short points. Put AI / ML detail in `aiSkills`. */
   highlights: string[];
   /** Optional: two to four AI / ML skills the project shows, for the "AI / ML skills" list. */
   aiSkills?: string[];
@@ -59,7 +59,6 @@ export const projects: Project[] = [
       'AI competitor analysis: a team of agents researches a company and its rivals on the live web, then writes a cited report that is fact-checked claim by claim.',
     bestFit: 'AI Engineer · multi-agent systems and LLM evaluation',
     highlights: [
-      'Parallel LangGraph agents research every company at once, and a fact-checker tests each claim against its source.',
       'About 98 s and $0.43 a report. 85% of claims are backed by their sources as first written; an independent judge supports 82%.',
       'A full product: accounts, Stripe billing, a public REST API, battlecards and daily Signals tracking.',
     ],
@@ -69,7 +68,7 @@ export const projects: Project[] = [
       'Eval-driven development: a 12-case regression suite, 3 runs per change, and an independent judge on a stronger model.',
       'LLM cost engineering: per-role model choice and a search budget enforced in code.',
     ],
-    stack: ['Python', 'FastAPI', 'LangGraph', 'OpenAI', 'Tavily', 'Redis', 'arq', 'React 19', 'TypeScript', 'Tailwind 4'],
+    stack: ['Python', 'FastAPI', 'LangGraph', 'OpenAI', 'Tavily', 'Redis', 'React', 'TypeScript'],
     liveUrl: 'https://compete.moosecodes.net',
     sourceUrl: 'https://github.com/moosecodes/competitor-analysis',
     image: 'compete.png',
@@ -87,7 +86,6 @@ export const projects: Project[] = [
     bestFit: 'Applied AI / AI Product Engineer · LLM features in a product',
     highlights: [
       'It never sends email: you deliberately save a Gmail draft.',
-      'Extracts requests and deadlines from each message and proposes an editable reply.',
       'Google sign-in, background assessment jobs, and usage and cost metrics.',
     ],
     aiSkills: [
@@ -114,8 +112,7 @@ export const projects: Project[] = [
     bestFit: 'ML / AI Engineer · retrieval, search and RAG',
     highlights: [
       'View in PDF opens the cited page with the passage highlighted.',
-      'Refuses when the documents don’t cover the question.',
-      'Measured on a 407-page book: retrieval hit@5 100%, faithfulness 5.0/5.',
+      'Refuses when the documents don’t cover the question. On a 407-page book: retrieval hit@5 100%, faithfulness 5.0/5.',
     ],
     aiSkills: [
       'Hybrid retrieval: BM25 and embeddings fused by reciprocal rank fusion, compared with dense, keyword and LLM-reranked modes.',
@@ -141,7 +138,6 @@ export const projects: Project[] = [
     bestFit: 'Applied LLM Engineer · structured extraction and model evaluation',
     highlights: [
       'Strong matches, gaps, red flags and a recommendation for every candidate, with CSV export.',
-      'Builds an honest tailored resume with before and after fit scores.',
       'Agrees with hand labels on 20 of 21 clear-cut cases.',
     ],
     aiSkills: [
@@ -169,7 +165,6 @@ export const projects: Project[] = [
     highlights: [
       'A Node server reads live chat and keeps the overlay and a separate control panel in sync over WebSockets.',
       'Per-viewer cooldowns, typo-tolerant solves, and per-stream and all-time scoreboards.',
-      'Builds new subjects from a Tavily web search, including phrases and clues from the past day’s news.',
     ],
     aiSkills: [
       'A local LLM co-host on Ollama: short commentary after big moments and three graded hints per round.',
@@ -191,8 +186,7 @@ export const projects: Project[] = [
     bestFit: 'Backend / Security Engineer · Python and cryptography',
     highlights: [
       'Argon2id key derivation and AES-GCM 256-bit encryption, with a per-vault salt and nonce.',
-      'Strong password generator; add, rotate and delete entries with password history.',
-      'Atomic saves, a rotating security log, CLI and Flask interfaces, and a pytest suite.',
+      'CLI and Flask interfaces, a password generator, rotation with history, atomic saves and a pytest suite.',
     ],
     stack: ['Python', 'Flask', 'Argon2id', 'AES-GCM', 'pytest'],
     sourceUrl: 'https://github.com/moosecodes/secure-passwords-manager',
@@ -201,13 +195,12 @@ export const projects: Project[] = [
   },
   {
     slug: 'tiktok-live-liker',
-    name: 'TikTok Live Liker',
+    name: 'TikTok LIVE Auto Liker',
     kind: 'Browser extension',
     summary: 'A Chrome and Brave extension that runs configurable batches of likes on TikTok Live.',
     bestFit: 'Frontend Engineer · browser extensions',
     highlights: [
-      'Count, timed and daily-goal modes, with pacing presets and randomized delays.',
-      'A side panel, per-creator profiles and caps, and session, daily and lifetime statistics with charts.',
+      'Count, timed and daily-goal modes with randomized pacing, per-creator caps, and statistics with charts.',
       'Runs only on TikTok Live pages, with no server and no credentials.',
     ],
     stack: ['JavaScript', 'Manifest V3', 'Chrome', 'Brave'],

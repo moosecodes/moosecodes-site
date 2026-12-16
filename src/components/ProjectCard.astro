@@ -76,12 +76,12 @@ const frameLink = p.liveUrl
     <div class="project__aside">
       {
         p.aiSkills?.length && (
-          <div class="project__skills">
-            <h4 class="project__skills-title label" id={`${headingId}-ai`}>AI / ML skills</h4>
-            <ul class="project__highlights plain" aria-labelledby={`${headingId}-ai`}>
+          <details class="project__skills" open>
+            <summary class="project__skills-title label">AI / ML skills ({p.aiSkills.length})</summary>
+            <ul class="project__highlights plain">
               {p.aiSkills.map((s) => <li>{s}</li>)}
             </ul>
-          </div>
+          </details>
         )
       }
       <ul class="project__stack plain" aria-label={`${p.name} is built with`}>

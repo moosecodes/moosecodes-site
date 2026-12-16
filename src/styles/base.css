@@ -524,13 +524,33 @@ a:hover {
   font-weight: var(--font-weight-label);
 }
 
-.project__skills {
-  display: grid;
-  gap: var(--space-2);
+/* The AI / ML skills: open by default, and a visitor can collapse them */
+.project__skills > .project__highlights {
+  margin-top: var(--space-2);
 }
 
 .project__skills-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
   color: var(--color-accent);
+  cursor: pointer;
+  list-style: none;
+}
+
+.project__skills-title::-webkit-details-marker {
+  display: none;
+}
+
+.project__skills-title::before {
+  content: '▸';
+  content: '▸' / '';
+}
+
+.project__skills[open] > .project__skills-title::before {
+  content: '▾';
+  content: '▾' / '';
 }
 
 .project__stack {
