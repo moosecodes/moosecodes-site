@@ -51,7 +51,6 @@ export const site: Site = {
     },
   ],
   github: GITHUB,
-  /** Points at GitHub for now; the footer skips it while it matches `github`. */
-  contact: { label: 'Contact', href: GITHUB },
+  contact: { label: 'LinkedIn', href: 'https://www.linkedin.com/in/mustafaishaq' },
   repo: 'https://github.com/moosecodes/moosecodes-site',
 };

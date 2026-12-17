@@ -20,6 +20,9 @@ const description = `${str(site.pitch)} Projects: ${projects.map((p) => p.name).
 const year = new Date().getFullYear();
 const contactIsReal = !isPlaceholder(site.contact.href);
 const showContact = !contactIsReal || str(site.contact.href) !== site.github;
+// A real contact link that isn't GitHub also gets a button in the hero.
+const heroContact = contactIsReal && showContact ? str(site.contact.href) : undefined;
+const contactIcon = heroContact?.startsWith('mailto:') ? 'mail' : heroContact?.includes('linkedin.com') ? 'linkedin' : 'external';
 ---
 
 <Base title={title} description={description}>
@@ -47,6 +50,7 @@ const showContact = !contactIsReal || str(site.contact.href) !== site.github;
           <div class="hero__actions">
             <a class="button button--primary" href="#projects">See the projects</a>
             <a class="button" href={site.github}><Icon name="github" />GitHub</a>
+            {heroContact && <a class="button" href={heroContact}><Icon name={contactIcon} />{site.contact.label}</a>}
           </div>
         </div>
       </section>

@@ -156,6 +156,44 @@ export const projects: Project[] = [
     order: 4,
   },
   {
+    slug: 'shortlinks',
+    name: 'Shortlinks',
+    kind: 'Full-stack SaaS · URL shortener',
+    summary:
+      'A URL shortener with custom codes, UTM parameters, QR codes and click analytics: daily charts, unique visitors and a world map.',
+    bestFit: 'Full-stack Engineer · Laravel and Vue products',
+    highlights: [
+      'Only verified accounts create links, other users’ links return 404, and the redirect keeps working even if analytics fail.',
+      'Visitor locations come from a local GeoLite2 database, so IPs never leave the server. 75 feature tests on MySQL.',
+    ],
+    stack: ['Laravel', 'PHP', 'Vue 3', 'Inertia.js', 'MySQL', 'Docker'],
+    liveUrl: 'https://shortlinks.moosecodes.net',
+    sourceUrl: 'https://github.com/moosecodes/shortlink-generator',
+    image: 'shortlinks.png',
+    imageAlt:
+      'Shortlinks analytics for a demo link: total clicks, unique visitors, QR scans and a 90-day clicks-over-time chart.',
+    order: 5,
+  },
+  {
+    slug: 'cipher-news',
+    name: 'Cipher News',
+    kind: 'News aggregator',
+    summary:
+      'Top headlines from several news APIs in one editorial-style front page, with trending stories, search and local weather.',
+    bestFit: 'Full-stack Engineer · API integration and delivery',
+    highlights: [
+      'Merges NewsAPI and NewsData.io feeds into one deduplicated store, and ranks trending stories by readers’ likes.',
+      'Rate-limited article actions, and tag-triggered deploys with a health check and automatic rollback.',
+    ],
+    stack: ['Laravel', 'PHP', 'Vue 3', 'Inertia.js', 'Pinia', 'Tailwind CSS'],
+    liveUrl: 'https://news.moosecodes.net',
+    sourceUrl: 'https://github.com/moosecodes/news-app',
+    image: 'cipher-news.png',
+    imageAlt:
+      'The Cipher News front page: a lead story with a large photo, a trending list ranked 1 to 3, and temperatures for three cities.',
+    order: 6,
+  },
+  {
     slug: 'tiktok-hangman',
     name: 'TikTok LIVE Hangman',
     kind: 'Live-stream game',
@@ -176,7 +214,7 @@ export const projects: Project[] = [
     image: 'hangman.png',
     imageAlt:
       'The Hangman stream overlay mid-round: the idiom PIECE OF CAKE partly revealed, the hangman drawing, lives left, the latest guesses and a scoreboard.',
-    order: 5,
+    order: 7,
   },
   {
     slug: 'secure-password-manager',
@@ -191,7 +229,7 @@ export const projects: Project[] = [
     stack: ['Python', 'Flask', 'Argon2id', 'AES-GCM', 'pytest'],
     sourceUrl: 'https://github.com/moosecodes/secure-passwords-manager',
     icon: 'lock',
-    order: 6,
+    order: 8,
   },
   {
     slug: 'tiktok-live-liker',
@@ -208,7 +246,7 @@ export const projects: Project[] = [
     liveLabel: 'Chrome Web Store',
     sourceUrl: 'https://github.com/moosecodes/tt-liker',
     icon: 'heart',
-    order: 7,
+    order: 9,
   },
 ];
 
