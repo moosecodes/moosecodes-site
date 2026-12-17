@@ -60,7 +60,8 @@ const contactIcon = heroContact?.startsWith('mailto:') ? 'mail' : heroContact?.i
       <div class="section__header">
         <h2 class="section__title" id="projects-title">Projects</h2>
         <p class="section__intro">
-          Recent independent work: {projects.filter((p) => p.liveUrl && p.aiSkills).length} live AI apps you can try, plus
+          Recent independent work: {projects.filter((p) => p.liveUrl && p.aiSkills).length} live AI apps and{' '}
+          {projects.filter((p) => p.liveUrl && !p.liveLabel && !p.aiSkills).length} full-stack web apps you can try, plus
           a Chrome extension, tools and a game. Each card links to the running app or listing, where there is one, and
           its source.
         </p>
