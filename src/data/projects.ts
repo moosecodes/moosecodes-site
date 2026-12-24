@@ -73,7 +73,7 @@ export const projects: Project[] = [
     sourceUrl: 'https://github.com/moosecodes/competitor-analysis',
     image: 'compete.png',
     imageAlt:
-      'Competitive positioning from a Compete report: a radar chart of Anthropic PBC against Google DeepMind on six dimensions, and every company ranked by average score.',
+      'Competitive positioning from a Compete sample report: a radar chart of NVIDIA against Broadcom on six dimensions, and every company ranked by average score.',
     order: 1,
     featured: true,
   },
