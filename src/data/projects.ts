@@ -59,13 +59,13 @@ export const projects: Project[] = [
       'AI competitor analysis: a team of agents researches a company and its rivals on the live web, then writes a cited report that is fact-checked claim by claim.',
     bestFit: 'AI Engineer · multi-agent systems and LLM evaluation',
     highlights: [
-      'About 98 s and $0.43 a report. 85% of claims are backed by their sources as first written; an independent judge supports 82%.',
+      'About 96 s and $0.43 a report. 89.8% of live claims are backed by their sources as first written; on the benchmark, an independent judge supports 88.3% of factual claims.',
       'A full product: accounts, Stripe billing, a public REST API, battlecards and daily Signals tracking.',
     ],
     aiSkills: [
       'Multi-agent orchestration in LangGraph: a planner, parallel tool-using researchers, a writer and a fact-checker.',
-      'RAG over each run’s evidence with OpenAI embeddings, and claim-level fact-checking against cited passages.',
-      'Eval-driven development: a 12-case regression suite, 3 runs per change, and an independent judge on a stronger model.',
+      'RAG over each run’s evidence with OpenAI embeddings, and a two-model fact-check of every claim against its cited passages.',
+      'Eval-driven development: a 17-case replayable benchmark, 3 runs per change with significance tests, and an independent judge on a model no fact-checker uses.',
       'LLM cost engineering: per-role model choice and a search budget enforced in code.',
     ],
     stack: ['Python', 'FastAPI', 'LangGraph', 'OpenAI', 'Tavily', 'Redis', 'React', 'TypeScript'],
