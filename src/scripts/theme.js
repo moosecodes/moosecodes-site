@@ -12,6 +12,10 @@
   if (mode === 'light' || mode === 'dark') root.setAttribute('data-mode', mode);
 
   document.addEventListener('DOMContentLoaded', function () {
+    // The terminal theme types the name out one character at a time: tell its CSS how many.
+    var name = document.getElementById('hero-name');
+    if (name) name.style.setProperty('--chars', String(Array.from(name.textContent.trim()).length));
+
     var form = document.getElementById('theme-switcher');
     if (!form) return;
     var themeSelect = form.querySelector('select[name="theme"]');

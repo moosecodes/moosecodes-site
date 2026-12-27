@@ -23,6 +23,7 @@ body {
   background-color: var(--color-bg);
   background-image: var(--page-bg-image);
   background-size: var(--page-bg-size);
+  background-repeat: var(--page-bg-repeat);
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: var(--font-size-base);

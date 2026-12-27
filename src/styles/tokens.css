@@ -123,6 +123,7 @@
   /* ---------- decoration (strings are CSS `content` values) ---------- */
   --page-bg-image: none;
   --page-bg-size: auto;
+  --page-bg-repeat: repeat;
   --eyebrow-prefix: '';
   --section-prefix: '';
   --tag-prefix: '';

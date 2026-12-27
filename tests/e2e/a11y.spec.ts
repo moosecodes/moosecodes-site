@@ -36,7 +36,7 @@ test('terminal is always dark, even with a light system setting or ?mode=light',
   for (const url of ['/?theme=terminal', '/?theme=terminal&mode=light']) {
     await page.goto(url);
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(bg, url).toBe('rgb(10, 14, 12)');
+    expect(bg, url).toBe('rgb(5, 8, 7)'); // terminal's dark --color-bg, #050807
   }
 });
 
