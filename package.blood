@@ -1,7 +1,7 @@
 Package {
     name: "moosecodes"
-    version: "0.1.0"
-    entry: "moosecodes.root"
-    caps: []
-    ffi: Ffi { symbols: ["app_*"] }
+    version: "0.2.0"
+    entry: "moosecodes.city.root"
+    caps: [.Stdio]
+    ffi: Ffi { symbols: ["city_*"] }
 }
