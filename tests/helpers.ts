@@ -29,6 +29,7 @@ export async function openWithProductionCsp(page: Page, path = '/'): Promise<str
     if (msg.type() === 'error') problems.push(msg.text());
   });
   page.on('pageerror', (error) => problems.push(error.message));
+  page.on('crash', () => problems.push('the page crashed'));
   await page.goto(path);
   return problems;
 }
