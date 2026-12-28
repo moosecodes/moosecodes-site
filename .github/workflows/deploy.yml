@@ -1,0 +1,147 @@
+name: Deploy
+
+# Pushing a version tag deploys it:   git tag v1.2.3 && git push origin v1.2.3
+# Roll back or redeploy any tag:      Actions > Deploy > Run workflow > tag
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to deploy (e.g. v0.1.4)
+        required: true
+
+permissions:
+  contents: read
+
+# One deploy at a time; never cancel one halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  SITE: https://moosecodes.net
+
+jobs:
+  # Tags have the Blood package at the top: CI tests the tag, builds dist/, and that
+  # build ships. Only rollbacks meet the older layouts, each shipped as it was
+  # released: v0.2.2 and v0.2.3 kept the package in organism/ (built here, by the
+  # version it pins), v0.2.0 and v0.2.1 have site/ committed, and v0.1.x build the
+  # Astro site in their own Dockerfile.
+  layout:
+    name: How the tag is built
+    runs-on: ubuntu-latest
+    outputs:
+      kind: ${{ steps.layout.outputs.kind }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - id: layout
+        run: |
+          if [ -f package.blood ]; then kind=current
+          elif [ -d organism ]; then kind=organism
+          else kind=as-released
+          fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "$TAG: $kind"
+
+  ci:
+    name: CI on the tagged commit
+    needs: layout
+    if: needs.layout.outputs.kind == 'current'
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: refs/tags/${{ inputs.tag || github.ref_name }}
+
+  deploy:
+    name: Deploy to moosecodes.net
+    needs: [layout, ci]
+    # After CI passes, or without it for a tag from before the current layout.
+    if: >-
+      always() && needs.layout.result == 'success' &&
+      (needs.ci.result == 'success' ||
+       (needs.ci.result == 'skipped' && needs.layout.outputs.kind != 'current'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      KIND: ${{ needs.layout.outputs.kind }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags and main's history, for the checks below
+
+      - name: Resolve the release
+        id: release
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$TAG' is not a vX.Y.Z tag"; exit 1; }
+          git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null || { echo "::error::No tag $TAG"; exit 1; }
+          SHA="$(git rev-parse --short "$TAG^{commit}")"
+          # Only ship code that is on main.
+          git merge-base --is-ancestor "$TAG^{commit}" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+          echo "name=$TAG-$SHA" >> "$GITHUB_OUTPUT"
+          echo "Deploying $TAG-$SHA"
+
+      # The site CI built from the tag (ci.yml, job blood).
+      - if: env.KIND == 'current'
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist
+
+      # v0.2.2 and v0.2.3: build organism/ with the Blood version it pins.
+      - if: env.KIND == 'organism'
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          path: release
+      - if: env.KIND == 'organism'
+        uses: ./.github/actions/blood
+        with:
+          package: release/organism
+      - if: env.KIND == 'organism'
+        name: Build organism/
+        run: (cd release/organism && ./build.sh)
+
+      - name: Ship it
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          NAME: ${{ steps.release.outputs.name }}
+        run: |
+          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::Secrets missing: run deploy/ci/install-ci-access.sh once"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The key's forced command on the server accepts only a release name, plus the
+          # archive on stdin, and runs that release's deploy/remote-deploy.sh. The archive
+          # is the tag's files plus its build (scripts/pack-release.sh, the tag's own for
+          # organism/ tags), or for older tags, the tag's files alone.
+          case "$KIND" in
+            current) scripts/pack-release.sh "$TAG" "$RUNNER_TEMP/dist" ;;
+            organism) (cd release && scripts/pack-release.sh HEAD organism/dist) ;; # HEAD is the tag here
+            *) git archive --format=tar.gz "$TAG" ;;
+          esac |
+            ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+                -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "$NAME"
+
+      - name: Check the live site
+        env:
+          NAME: ${{ steps.release.outputs.name }}
+        run: |
+          live=""
+          for _ in $(seq 1 24); do
+            live="$(curl -fsS "$SITE/version.txt" || true)"
+            if [ "$live" = "$NAME" ] && [ "$(curl -fsS "$SITE/health" || true)" = ok ]; then
+              echo "Live: $live"; exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::$SITE reports '$live', expected '$NAME'"; exit 1
+
+      - name: Clean up the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

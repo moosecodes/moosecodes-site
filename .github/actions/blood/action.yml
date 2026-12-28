@@ -1,0 +1,60 @@
+name: Blood
+description: >
+  Installs the Blood release a package pins (checksum-verified, cached between runs) and
+  makes sure Clang and wasm-ld are on the PATH, for building the Blood package.
+inputs:
+  package:
+    description: >
+      The folder with the package.blood to build. Its `toolchain: "X.Y.Z"` pin picks
+      the release; a package without one gets 0.0.25.
+    default: .
+runs:
+  using: composite
+  steps:
+    - name: The Blood release the package pins
+      id: version
+      shell: bash
+      env:
+        PACKAGE: ${{ inputs.package }}
+      run: |
+        version="$(sed -nE 's/^[[:space:]]*toolchain:[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$PACKAGE/package.blood" | head -1)"
+        echo "version=${version:-0.0.25}" >> "$GITHUB_OUTPUT"
+        echo "$PACKAGE needs Blood ${version:-0.0.25}${version:+ (pinned)}"
+        # The pin is met by this install: don't let blood try to switch or download.
+        echo "BLOOD_TOOLCHAIN=local" >> "$GITHUB_ENV"
+    - name: Restore Blood ${{ steps.version.outputs.version }}
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.local/blood
+        key: blood-${{ steps.version.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
+    - name: Install Blood ${{ steps.version.outputs.version }} (checksum-verified)
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+      run: |
+        case "$(uname -sm)" in
+          "Linux x86_64") host=linux-x86_64 ;;
+          "Linux aarch64") host=linux-arm64 ;;
+          *) echo "::error::No Blood release for $(uname -sm)"; exit 1 ;;
+        esac
+        archive="blood-$VERSION-$host.tar.gz"
+        base="https://github.com/anomalyco/blood/releases/download/v$VERSION"
+        tmp="$(mktemp -d)"
+        curl -fsSL --retry 3 "$base/$archive" -o "$tmp/$archive"
+        curl -fsSL --retry 3 "$base/SHA256SUMS.txt" -o "$tmp/SHA256SUMS.txt"
+        (cd "$tmp" && grep "  $archive\$" SHA256SUMS.txt | sha256sum -c -)
+        mkdir -p "$HOME/.local/blood"
+        tar -xzf "$tmp/$archive" -C "$HOME/.local/blood"
+        test -x "$HOME/.local/blood/blood" && test -s "$HOME/.local/blood/std-store/sysroot.k2"
+    - name: Put Blood, Clang and wasm-ld on the PATH
+      shell: bash
+      run: |
+        echo "$HOME/.local/blood" >> "$GITHUB_PATH"
+        # GitHub's Ubuntu image has Clang; wasm-ld comes with lld.
+        if ! command -v clang >/dev/null || ! compgen -c | grep -qE '^wasm-ld(-[0-9]+)?$'; then
+          sudo apt-get update -qq && sudo apt-get install -y -qq clang lld >/dev/null
+        fi
+        "$HOME/.local/blood/blood" --version
+        clang --version | head -1
