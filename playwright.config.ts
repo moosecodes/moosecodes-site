@@ -1,0 +1,31 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = 4323;
+
+/**
+ * The built site, dist/ (./build.sh), served as files. The tests add the production
+ * Content-Security-Policy from deploy/Caddyfile themselves. WebGL 2 runs on
+ * SwiftShader, so CI needs no GPU.
+ *
+ * tests/shared/: what every branch's design passes. tests/design/: this design's own.
+ */
+export default defineConfig({
+  testDir: 'tests',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    ...devices['Desktop Chrome'],
+    viewport: { width: 1440, height: 900 },
+    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+  },
+  webServer: {
+    // A static server with a deeper connection queue than python's http.server,
+    // which reset connections under the tests' parallel load.
+    command: `python3 tests/serve.py ${PORT} dist`,
+    url: `http://127.0.0.1:${PORT}/`,
+    reuseExistingServer: false,
+    timeout: 30_000,
+  },
+});

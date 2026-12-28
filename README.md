@@ -1,23 +1,14 @@
-# MooseCodes: The Soundstage
+# moosecodes.net: The Soundstage
 
-One unbroken camera move through a dark film studio. Each project is a miniature set that lights up as the camera
-arrives, from an investigator's evidence wall to a quiz show. It is written in
-[Blood](https://github.com/anomalyco/blood) and drawn with WebGL 2.
+One unbroken camera move through a dark film studio. Each project is a miniature set that lights up as the camera arrives, from an investigator's evidence wall to a quiz show. It is written in [Blood](https://github.com/anomalyco/blood) and drawn with WebGL 2.
 
-Building needs Blood 0.0.25, Clang and `wasm-ld` (`brew install llvm lld` on macOS).
+This is a design branch, `soundstage`, with the same layout as `main`: the Blood package at the top (`package.blood`, the `.blood` files, `web/` and `build.sh`, which builds the site into `dist/`), with the same deploy setup, CI and shared tests. What it draws and how: [docs/DESIGN.md](docs/DESIGN.md). The full project README, with the architecture and the deploy pipeline, is on `main`.
 
-```sh
-blood test                           # run the tests
-./build.sh                           # build the site into dist/
-python3 -m http.server 8000 -d dist  # view it at http://localhost:8000
+```bash
+blood test           # the Blood package's tests
+./build.sh           # the site, into dist/
+npm ci && npm test   # dist/ under the production CSP (tests/shared, tests/design)
+npm run serve        # view it at http://localhost:8000
 ```
 
-- `sets.blood`: the opening sign, the seven sets and the finale. Every prop is built from boxes, drums and balls.
-- `stage.blood`: the camera's path, the lamps and their cues
-- `shop.blood`: the tools that build and place props
-- `web/index.html`: the captions for each scene
-- `web/stage.js`: shadows, light beams, reflections, lens blur and film grade
-- `web/fonts/`: Archivo (SIL Open Font License)
-
-With reduced motion on, the picture cuts between still scenes. Without WebGL 2, the page shows the captions as
-ordinary text. On a slow computer the page lowers its resolution.
+To put this design live: **Actions → Deploy a branch** with `soundstage`. To go back: **Actions → Deploy** with the latest tag.
