@@ -1,7 +1,7 @@
 namespace moosecodes.organism
 
-/// The moose, the seven projects, then the moose again.
-pub const FORMS: u64 = 9
+/// The moose, the nine projects, then the moose again.
+pub const FORMS: u64 = 11
 /// Numbers per particle that `organism_grow` picks for the projects: four at
 /// random, then a place on land.
 pub const SEED_STRIDE: u64 = 6
@@ -17,7 +17,7 @@ pub struct Seed { pub a: f32, pub b: f32, pub c: f32, pub d: f32, pub land: Sphe
 @derive(Copy)
 pub struct Mark { pub at: V3, pub glow: f32, pub tint: f32 = 0.0, pub cut: bool = false }
 
-/// Places one particle in project `form`, from 1 to 7. `rest` is its place on the moose.
+/// Places one particle in project `form`, from 1 to 9. `rest` is its place on the moose.
 pub fn mark(form: u64, s: Seed, kind: f32, rest: V3, time: f32) -> Mark {
     match form {
         1 => compete(s, time)
@@ -26,7 +26,9 @@ pub fn mark(form: u64, s: Seed, kind: f32, rest: V3, time: f32) -> Mark {
         4 => talent(s, time)
         5 => shortlinks(s, time)
         6 => news(s, kind, rest, time)
-        _ => hangman(s, time)
+        7 => hangman(s, time)
+        8 => vault(s, time)
+        _ => liker(s, time)
     }
 }
 
@@ -346,6 +348,161 @@ priv fn chat_at(bubble: u64, t: f32) -> V3 {
     v3(1.3 + 0.09 * (noise(bubble, 98) - 0.5) + 0.02 * std.f32.sin(t * 9.0), -1.12 + 2.12 * t, 0.1 * noise(bubble, 99))
 }
 
+/// The vault's lock, and how far through one password's trip the vault is, from 0 to 1.
+const LOCK: V3 = V3 { x: -0.1, y: -0.28, z: 0.0 }
+const DOTS: u64 = 8
+priv fn sealing(time: f32) -> f32 { std.f32.fract(time * 0.09 + 0.05) }
+priv fn keyhole() -> V3 { LOCK.add(v3(0.0, 0.06, 0.02)) }
+/// A block of the sealed vault, in a grid 6 wide and 5 high to the lock's right.
+priv fn block_at(col: u64, row: u64) -> V3 { v3(0.58 + col.to_f32() * 0.15, 0.3 - row.to_f32() * 0.15, 0.05 * noise(col * 5 + row, 103)) }
+
+/// Secure Password Manager: a masked password goes into the vault's lock and comes
+/// out as sealed blocks, and the shackle lifts as each one is sealed.
+priv fn vault(s: Seed, time: f32) -> Mark {
+    let phase = sealing(time)
+    let open = smooth((phase - 0.78) / 0.05) * smooth((0.97 - phase) / 0.06)
+    if s.a < 0.16 {
+        // The lock's body: its edge.
+        let (side, t) = split(s.b, 4.0)
+        let u = t - 0.5
+        let p = match side {
+            0 => v3(u * 0.78, 0.31, 0.0)
+            1 => v3(u * 0.78, -0.31, 0.0)
+            2 => v3(0.39, u * 0.62, 0.0)
+            _ => v3(-0.39, u * 0.62, 0.0)
+        }
+        return Mark { at: LOCK.add(p).add(sphere(s.c, s.d).scale(0.007)), glow: 0.9 }
+    }
+    if s.a < 0.25 {
+        // Its face, faint and a little deep.
+        return Mark { at: LOCK.add(v3((s.b - 0.5) * 0.74, (s.c - 0.5) * 0.58, -0.015 - 0.05 * s.d)), glow: 0.16 }
+    }
+    if s.a < 0.37 {
+        // The shackle: an arch on two legs. The left leg leaves the body as it opens.
+        let lift = 0.17 * open
+        let tube = sphere(s.c, s.d).scale(0.02 * std.f32.cbrt(s.d))
+        if s.b < 0.55 {
+            let (sn, c) = std.f32.sin_cos(s.b / 0.55 * std.f32.PI)
+            return Mark { at: LOCK.add(v3(c * 0.24, 0.53 + lift + sn * 0.24, 0.0)).add(tube), glow: 0.85 }
+        }
+        let left = s.b < 0.78
+        let x: f32 = if left { -0.24 } else { 0.24 }
+        let along = if left { (s.b - 0.55) / 0.23 } else { (s.b - 0.78) / 0.22 }
+        return Mark { at: LOCK.add(v3(x, 0.31 + along * 0.22 + lift, 0.0)).add(tube), glow: 0.85 }
+    }
+    if s.a < 0.43 {
+        // The keyhole glows with the heartbeat.
+        let at = if s.b < 0.6 {
+            let (sn, c) = std.f32.sin_cos(s.c * std.f32.TAU)
+            keyhole().add(v3(c * 0.06, sn * 0.06, 0.0))
+        } else {
+            keyhole().add(v3((s.c - 0.5) * 0.05 * (1.0 + s.d), -0.05 - 0.15 * s.d, 0.0))
+        }
+        return Mark { at, glow: 0.8 + 1.4 * heartbeat(time), tint: 1.0 }
+    }
+    if s.a < 0.6 {
+        // The password, masked: dots appear one by one, then slide into the keyhole.
+        let (k, f) = split((s.a - 0.43) / 0.17, DOTS.to_f32())
+        let typed = smooth((phase - 0.04 - k.to_f32() * 0.05) / 0.02)
+        let into = smooth((phase - 0.5) / 0.28)
+        // A field above the lock, clear of the project's words.
+        let start = v3(-0.5 + k.to_f32() * 0.115, 0.82, 0.12)
+        let middle = start.toward(keyhole(), into)
+        let size = 0.034 * (1.0 - 0.8 * into)
+        let (sn, c) = std.f32.sin_cos(s.b * std.f32.TAU)
+        let r = std.f32.sqrt(s.c) * size
+        let gone = smooth((into - 0.85) / 0.15)
+        return Mark { at: middle.add(v3(c * r, sn * r, 0.0)), glow: 0.95 * typed * (1.0 - gone), tint: into, cut: phase < 0.01 }
+    }
+    // The sealed vault: each password fills a new row of blocks, which glows red, then cools.
+    let (cell, f) = split((s.a - 0.6) / 0.4, 30.0)
+    let col = cell % 6
+    let row = cell / 6
+    let cycle = (time * 0.09 + 0.05).to_u64()
+    let fresh: f32 = if row == cycle % 5 { smooth((phase - 0.8) / 0.05) * (1.0 - 0.6 * smooth((phase - 0.9) / 0.1)) } else { 0.0 }
+    let filled = noise(cell * 7 + cycle, 107) < 0.4
+    let p = if filled && s.d < 0.5 { v3((s.b - 0.5) * 0.1, (s.c - 0.5) * 0.1, 0.0) } else {
+        let (side, t) = split(s.b, 4.0)
+        let u = (t - 0.5) * 0.1
+        match side {
+            0 => v3(u, 0.05, 0.0)
+            1 => v3(u, -0.05, 0.0)
+            2 => v3(0.05, u, 0.0)
+            _ => v3(-0.05, u, 0.0)
+        }
+    }
+    Mark { at: block_at(col, row).add(p), glow: 0.34 + 1.3 * fresh, tint: fresh }
+}
+
+const HEARTS: u64 = 15
+const PHONE: V3 = V3 { x: -0.5, y: 0.0, z: 0.0 }
+const LIKE: V3 = V3 { x: -0.2, y: -0.66, z: 0.04 }
+/// A point on a heart 1 wide, picked by a number from 0 to 1 around its edge.
+priv fn heart_point(t: f32) -> V3 {
+    let a = t * std.f32.TAU
+    let s = std.f32.sin(a)
+    let y = 13.0 * std.f32.cos(a) - 5.0 * std.f32.cos(a * 2.0) - 2.0 * std.f32.cos(a * 3.0) - std.f32.cos(a * 4.0)
+    v3(s * s * s / 2.0, (y + 2.5) / 32.0, 0.0)
+}
+/// How full today's goal is, from 0 to 1.
+priv fn goal_at(time: f32) -> f32 { clamp01(std.f32.fract(time * 0.05 + 0.3) * 1.15) }
+
+/// TikTok LIVE Auto Liker: hearts rise from a LIVE stream's like button in paced
+/// batches, and a daily goal fills beside it.
+priv fn liker(s: Seed, time: f32) -> Mark {
+    if s.a < 0.15 {
+        // The phone: its edge and a speaker slot.
+        if s.d < 0.06 { return Mark { at: PHONE.add(v3((s.b - 0.5) * 0.16, 0.8, 0.0)), glow: 0.6 } }
+        let (side, t) = split(s.b, 4.0)
+        let u = t - 0.5
+        let p = match side {
+            0 => v3(u * 0.86, 0.88, 0.0)
+            1 => v3(u * 0.86, -0.88, 0.0)
+            2 => v3(0.43, u * 1.76, 0.0)
+            _ => v3(-0.43, u * 1.76, 0.0)
+        }
+        return Mark { at: PHONE.add(p).add(sphere(s.c, s.d).scale(0.006)), glow: 0.8 }
+    }
+    if s.a < 0.22 {
+        // The stream on its screen, faint, with a red LIVE badge in its corner.
+        if s.d < 0.25 { return Mark { at: PHONE.add(v3(-0.29 + s.b * 0.16, 0.66 + s.c * 0.06, 0.004)), glow: 0.9, tint: 1.0 } }
+        return Mark { at: PHONE.add(v3((s.b - 0.5) * 0.8, (s.c - 0.5) * 1.6, -0.02 - 0.04 * s.d)), glow: 0.12 }
+    }
+    if s.a < 0.29 {
+        // The like button beats with the heart.
+        let size = 0.13 * (1.0 + 0.12 * heartbeat(time))
+        return Mark { at: LIKE.add(heart_point(s.b).scale(size)).add(sphere(s.c, s.d).scale(0.004)), glow: 1.0 + 0.8 * heartbeat(time), tint: 1.0 }
+    }
+    if s.a < 0.85 {
+        // Hearts rise in batches of five, each at its own pace.
+        let (k, f) = split((s.a - 0.29) / 0.56, HEARTS.to_f32())
+        let batch = (k / 5).to_f32()
+        let t = std.f32.fract(time * 0.21 + batch * 0.33 + (k % 5).to_f32() * 0.035 + 0.08 * noise(k, 101))
+        let drift = 0.45 * t + 0.08 * std.f32.sin(time * 1.6 + k.to_f32() * 1.9) * t
+        let middle = LIKE.add(v3(drift + 0.1 * (noise(k, 102) - 0.5), t * 1.55, 0.18 * t))
+        let size = 0.06 + 0.08 * t
+        let edge = heart_point(s.b).scale(size)
+        let p = if s.c < 0.3 { edge.scale(std.f32.sqrt(s.d)) } else { edge }
+        let red = k % 4 != 0
+        return Mark { at: middle.add(p), glow: (if red { 1.05 } else { 0.8 }) * smooth(t * 10.0) * smooth((1.0 - t) * 3.5), tint: if red { 1.0 } else { 0.0 }, cut: t < 0.012 }
+    }
+    // Today's goal: a bar that fills, then flashes when it is reached.
+    let full = goal_at(time)
+    let done: f32 = if full >= 1.0 { 0.5 + 0.5 * std.f32.sin(time * 9.0) } else { 0.0 }
+    if s.b < 0.4 {
+        let (side, t) = split(s.b / 0.4, 4.0)
+        let p = match side {
+            0 => v3(1.06, -0.8 + t * 1.6, 0.0)
+            1 => v3(1.26, -0.8 + t * 1.6, 0.0)
+            2 => v3(1.06 + t * 0.2, 0.8, 0.0)
+            _ => v3(1.06 + t * 0.2, -0.8, 0.0)
+        }
+        return Mark { at: p, glow: 0.55 + 0.6 * done }
+    }
+    let y = -0.78 + s.c * 1.56 * full
+    Mark { at: v3(1.09 + s.d * 0.14, y, 0.0), glow: 0.75 + 0.8 * done, tint: 1.0 }
+}
+
 /// The two places that a project's notes point to.
 pub fn form_anchor(form: u64, i: u64, time: f32) -> V3 {
     match form {
@@ -358,6 +515,8 @@ pub fn form_anchor(form: u64, i: u64, time: f32) -> V3 {
         4 => if i == 0 { candidate_at(1.0, 1.0) } else { candidate_at(0.8, 0.28) }
         5 => if i == 0 { city_point(1, globe_spin(time)).scale(GLOBE) } else { city_point(2, globe_spin(time)).scale(GLOBE) }
         6 => if i == 0 { v3(1.45, 0.05, 0.3) } else { flutter(v3(0.6, -0.6, 0.0), time) }
-        _ => if i == 0 { v3(1.4, 0.45, 0.05) } else { v3(0.9, -0.86, 0.0) }
+        7 => if i == 0 { v3(1.4, 0.45, 0.05) } else { v3(0.9, -0.86, 0.0) }
+        8 => if i == 0 { v3(0.36, 0.86, 0.12) } else { block_at(5, 0).add(v3(0.05, 0.05, 0.0)) }
+        _ => if i == 0 { LIKE.add(v3(0.35, 1.0, 0.1)) } else { v3(1.26, -0.78 + 1.56 * goal_at(time), 0.0) }
     }
 }

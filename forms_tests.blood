@@ -33,13 +33,13 @@ test "each form rests, and changes run from start to end" {
 
 test "the camera ends where it began" {
     let a = camera(0.0, 60.0, 1.6, 0.0, 0.0)
-    let b = camera(8.0, 60.0, 1.6, 0.0, 0.0)
+    let b = camera((FORMS - 1).to_f32(), 60.0, 1.6, 0.0, 0.0)
     assert a.eye.sub(b.eye).size() < 0.001
 }
 
 test "the camera never jumps between forms" {
     let before = camera(0.0, 60.0, 1.6, 0.0, 0.0)
-    for i in 1..1601 {
+    for i in 1..(FORMS - 1) * 200 + 1 {
         let next = camera(i.to_f32() / 200.0, 60.0, 1.6, 0.0, 0.0)
         assert next.eye.sub(before.eye).size() < 0.15
         before = next

@@ -97,7 +97,7 @@ html:not(.live) #top .notes { display: flex; flex-wrap: wrap; gap: 28px 44px; pa
   #leads, .live .project .notes { display: none; }
   #reading { display: none; }
   h1 { font-size: clamp(44px, 16vw, 132px); }
-  h2 { font-size: clamp(44px, 13.5vw, 104px); }
+  h2 { font-size: clamp(44px, 13.5vw, 104px); white-space: normal; }
   .words, .project .words { gap: 16px; max-width: 40rem; padding-right: var(--edge); }
   .live .words { padding-bottom: 80px; }
   .live .stop:not(#top) .words { gap: 12px; max-width: none; }
@@ -109,8 +109,12 @@ html:not(.live) #top .notes { display: flex; flex-wrap: wrap; gap: 28px 44px; pa
   .live #top .notes li { position: static; width: auto; font-size: 16px; }
   .notes strong { font-size: 18px; }
   .live #top { background: linear-gradient(transparent 44svh, rgb(7 4 5 / calc(.82 * var(--seen, 1))) 62svh); }
-  #pulse { height: 64px; }
+  /* The page scrolls under the pulse here, so it sits on a solid band (with a short
+     fade above it) and the words never show through its line. */
+  #pulse { height: 84px; background: linear-gradient(rgb(7 4 5 / 0), var(--dark) 26px); }
+  #pulse svg { top: 22px; }
   #pulse a { font-size: 0; }
+  .live .words { padding-bottom: 100px; }
 }
 @media (max-width: 1099px) and (min-aspect-ratio: 1/1) { .live #top .words { padding-top: 48svh; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
