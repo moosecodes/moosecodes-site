@@ -1,0 +1,45 @@
+namespace moosecodes.organism
+
+/// A capital letter as straight strokes on a grid 2 wide and 6 high. Each group
+/// of four digits is a stroke: from x, y to x, y.
+priv fn strokes(letter: u8) -> str {
+    match letter {
+        'A' => "0016 1620 0323"
+        'C' => "2000 0006 0626"
+        'E' => "2000 0006 0626 0313"
+        'F' => "0006 0626 0313"
+        'H' => "0006 2026 0323"
+        'I' => "1016"
+        'K' => "0006 0326 0320"
+        'N' => "0006 0620 2026"
+        'O' => "0006 0626 2620 2000"
+        'P' => "0006 0626 2623 2303"
+        'R' => "0006 0626 2623 2303 1320"
+        'S' => "2606 0603 0323 2320 2000"
+        _ => "0600 0013 1320 2026"
+    }
+}
+
+/// A point on a letter 1 wide and 1 high, picked by two numbers from 0 to 1.
+pub fn letter_point(letter: u8, pick: f32, along: f32) -> V3 {
+    let s = strokes(letter)
+    let count = (s.len() + 1) / 5
+    let total: f32 = 0.0
+    for k in 0..count { total += stroke_size(s, k) }
+    let left = pick * total
+    let k: u64 = 0
+    while k + 1 < count && left > stroke_size(s, k) {
+        left -= stroke_size(s, k)
+        k += 1
+    }
+    let at = k * 5
+    v3(mix(digit(s, at), digit(s, at + 2), along) / 2.0, mix(digit(s, at + 1), digit(s, at + 3), along) / 6.0, 0.0)
+}
+
+priv fn stroke_size(s: str, k: u64) -> f32 {
+    let x = (digit(s, k * 5) - digit(s, k * 5 + 2)) * 1.5
+    let y = digit(s, k * 5 + 1) - digit(s, k * 5 + 3)
+    std.f32.sqrt(x * x + y * y)
+}
+
+priv fn digit(s: str, i: u64) -> f32 { (s.byte(i) - '0').to_f32() }

@@ -1,0 +1,70 @@
+namespace moosecodes.organism
+
+priv fn seed_of(i: u64) -> Seed {
+    Seed { a: noise(i, 61), b: noise(i, 62), c: noise(i, 63), d: noise(i, 64), land: land_spot(i) }
+}
+
+test "every project stays within its space" {
+    for form in 1..FORMS - 1 {
+        for tick in 0..14 {
+            for i in 0..300 {
+                let m = mark(form, seed_of(i), if i % 5 == 0 { ANTLER } else { SKIN }, skin_spot(i % 20).at, 20.0 + tick.to_f32() * 1.9)
+                assert std.f32.abs(m.at.x) < 2.2 && std.f32.abs(m.at.y) < 1.5 && std.f32.abs(m.at.z) < 1.8
+                assert m.glow >= 0.0 && m.glow < 5.0
+                assert m.tint >= 0.0 && m.tint <= 1.0
+            }
+        }
+    }
+}
+
+test "land particles fall on land" {
+    for i in 0..400 { assert is_land(land_spot(i)) }
+    assert is_land(Spherical { lon: -1.529, lat: 0.731 })
+    // The middle of the Pacific.
+    assert !is_land(Spherical { lon: -2.6, lat: 0.0 })
+}
+
+test "each form rests, and changes run from start to end" {
+    assert stage(0.0).t == 0.0 && stage(3.1).t == 0.0 && stage(3.1).from == 3
+    assert stage(3.9).t == 1.0
+    assert stage(3.5).t > 0.45 && stage(3.5).t < 0.55
+    assert stage(99.0).from == FORMS - 2 && stage(99.0).t == 1.0
+}
+
+test "the camera ends where it began" {
+    let a = camera(0.0, 60.0, 1.6, 0.0, 0.0)
+    let b = camera(8.0, 60.0, 1.6, 0.0, 0.0)
+    assert a.eye.sub(b.eye).size() < 0.001
+}
+
+test "the camera never jumps between forms" {
+    let before = camera(0.0, 60.0, 1.6, 0.0, 0.0)
+    for i in 1..1601 {
+        let next = camera(i.to_f32() / 200.0, 60.0, 1.6, 0.0, 0.0)
+        assert next.eye.sub(before.eye).size() < 0.15
+        before = next
+    }
+}
+
+test "project labels stay on screen" {
+    let out = Vec.filled<f32>(SCENE_SIZE, 0.0)
+    for form in 1..FORMS - 1 {
+        for tick in 0..12 {
+            assert scene(mut out, form.to_f32(), 20.0 + tick.to_f32() * 2.3, 1.6, 0.0, 0.0)
+            for i in 0..2 {
+                assert std.f32.abs(out[22 + i * 5 + 3]) < 0.95
+                assert std.f32.abs(out[22 + i * 5 + 4]) < 0.95
+            }
+        }
+    }
+}
+
+test "every candidate has a rank of its own" {
+    let taken = Set.new<u64>()
+    for id in 0..CANDIDATES {
+        assert rank_of(id) < CANDIDATES
+        assert taken.insert(rank_of(id))
+    }
+    // The best candidate stands last even before the sort, where its note points.
+    assert rank_of(CANDIDATES - 1) == CANDIDATES - 1
+}

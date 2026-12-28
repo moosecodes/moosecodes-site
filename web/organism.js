@@ -1,15 +1,18 @@
 // Draws the organism. Blood (organism.wasm) shapes the moose and moves every
-// particle; this file loads it, reads the pointer and lights the result with WebGL.
+// particle into it, and into each project as the page scrolls. This file loads it,
+// reads the pointer and the scroll, and lights the result with WebGL.
 const root = document.documentElement;
 const canvas = document.getElementById("stage");
-const notes = [...document.querySelectorAll(".notes li")];
+const stops = [...document.querySelectorAll(".stop")];
+const notes = stops.map((stop) => [...stop.querySelectorAll(".notes li")]);
+const marks = [...document.querySelectorAll("#pulse a")];
 const leads = [...document.querySelectorAll("#leads path")];
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const stacked = matchMedia("(max-width: 1099px), (max-aspect-ratio: 1/1)");
 const FORMED = 5.4, TITLE = 3.7;
 
 const POINTS = [`
-in vec4 draw; in vec4 facing; in float kind;
+in vec4 draw; in vec2 form; in vec4 facing; in float kind;
 uniform mat4 view; uniform vec3 eye; uniform vec4 focus; uniform float yaw, high, flip, seen, beat;
 out vec3 light; out float soft;
 void main() {
@@ -30,6 +33,9 @@ void main() {
   else if (kind < 2.5) c1 = ivory * (.13 + .5 * abs(dot(n, normalize(vec3(.2, .9, -.4))))) + blood * back * .22;
   else if (kind < 3.5) { c1 = ivory * 2.2 * front; size = .005; }
   else { c1 = mix(ivory, blood, .35) * .5; size = .0075; }
+  // Away from the moose, a particle glows by itself.
+  c1 = mix(c1, mix(ivory, blood * 1.25, form.x) * .5, form.y);
+  size = mix(size, .0066, form.y);
   // Out-of-focus particles spread into larger, fainter discs.
   float blur = abs(far - focus.w) * .0052 + (kind > 3.5 ? .004 : 0.0);
   float px = size * high / far * 1.55, wide = px + blur * high / far;
@@ -116,7 +122,7 @@ async function start() {
   blood.__wasm_call_ctors?.();
 
   const most = stacked.matches ? 36000 : 80000;
-  const body = floats(blood, most * 8), motion = floats(blood, most * 6), drawn = floats(blood, most * 4), scene = floats(blood, 40);
+  const body = floats(blood, most * 8), motion = floats(blood, most * 6), seeds = floats(blood, most * 6), drawn = floats(blood, most * 6), scene = floats(blood, 41);
 
   const points = program(gl, POINTS), shrink = program(gl, SHRINK), grow = program(gl, GROW), finish = program(gl, FINISH);
   const bodyBuffer = gl.createBuffer(), drawBuffer = gl.createBuffer(), cloud = gl.createVertexArray(), empty = gl.createVertexArray();
@@ -127,8 +133,9 @@ async function start() {
     gl.vertexAttribPointer(where, size, gl.FLOAT, false, stride * 4, offset * 4);
   };
   gl.bindBuffer(gl.ARRAY_BUFFER, drawBuffer);
-  gl.bufferData(gl.ARRAY_BUFFER, most * 16, gl.DYNAMIC_DRAW);
-  attribute("draw", 4, 4, 0);
+  gl.bufferData(gl.ARRAY_BUFFER, most * 24, gl.DYNAMIC_DRAW);
+  attribute("draw", 4, 6, 0);
+  attribute("form", 2, 6, 4);
   gl.bindBuffer(gl.ARRAY_BUFFER, bodyBuffer);
   attribute("facing", 4, 8, 3);
   attribute("kind", 1, 8, 7);
@@ -138,7 +145,7 @@ async function start() {
     const until = performance.now() + 24;
     while (done < most && performance.now() < until) {
       const next = Math.min(most, done + 1000);
-      if (!blood.organism_grow(body.ptr, body.count, done, next)) throw new Error("Blood could not grow the moose");
+      if (!blood.organism_grow(body.ptr, body.count, seeds.ptr, seeds.count, done, next)) throw new Error("Blood could not grow the moose");
       done = next;
     }
     await new Promise((r) => setTimeout(r));
@@ -166,7 +173,7 @@ async function start() {
 
   let time = 0, before = 0, queued = 0, count = most, shock = -1, aimX = -.25, aimY = 0, lookX = -.25, lookY = 0, focus = -1, seen = 0, lit = 0;
   let blooded = 0, frames = 0, spent = 0, slow = 0, onstage = true;
-  let pointer = null;
+  let pointer = null, at = 0, goal = 0, stop = 0, glowX = .62, glowY = .5, ends = null;
 
   const pass = (prog, to, from) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to?.fbo ?? null);
@@ -190,17 +197,17 @@ async function start() {
   function render(dt) {
     resize();
     const shape = canvas.clientWidth / canvas.clientHeight;
-    blood.organism_scene(scene.ptr, scene.count, time, shape, lookX, lookY);
+    blood.organism_scene(scene.ptr, scene.count, at, time, shape, lookX, lookY);
     const s = scene.read().slice();
     const d = pointer ? ray(s, pointer[0], pointer[1]) : [0, 1, 0];
     const eye = pointer ? s.slice(16, 19) : [90, 90, 90];
     const begun = performance.now();
-    blood.organism_step(body.ptr, body.count, motion.ptr, motion.count, drawn.ptr, drawn.count, count, time, dt, lookX, lookY, ...eye, ...d, shock);
+    blood.organism_step(body.ptr, body.count, seeds.ptr, seeds.count, motion.ptr, motion.count, drawn.ptr, drawn.count, count, at, time, dt, lookX, lookY, ...eye, ...d, shock);
     blooded += performance.now() - begun;
 
     gl.bindVertexArray(cloud);
     gl.bindBuffer(gl.ARRAY_BUFFER, drawBuffer);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, drawn.read(count * 4));
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, drawn.read(count * 6));
     gl.bindFramebuffer(gl.FRAMEBUFFER, targets[0].fbo);
     gl.viewport(0, 0, wide, high);
     gl.clearColor(0, 0, 0, 1);
@@ -211,8 +218,8 @@ async function start() {
     gl.uniformMatrix4fv(points.u("view"), false, s.subarray(0, 16));
     gl.uniform3fv(points.u("eye"), s.subarray(16, 19));
     if (focus >= 0) lit = focus;
-    const spot = 22 + lit * 5, away = Math.hypot(s[16] - .9, s[17] - 1.7, s[18] + .1);
-    gl.uniform4f(points.u("focus"), s[spot], s[spot + 1], s[spot + 2], away);
+    const spot = 22 + lit * 5;
+    gl.uniform4f(points.u("focus"), s[spot], s[spot + 1], s[spot + 2], s[37]);
     gl.uniform1f(points.u("seen"), seen);
     gl.uniform1f(points.u("yaw"), s[20]);
     // Fewer particles are each a little larger, so the moose keeps its brightness.
@@ -234,35 +241,82 @@ async function start() {
     gl.uniform1f(finish.u("time"), still.matches ? 0 : time);
     gl.uniform1f(finish.u("beat"), s[19]);
     gl.uniform1f(finish.u("awake"), Math.min(1, time / 1.2));
-    gl.uniform2f(finish.u("heart"), s[30] * .5 + .5, s[31] * .5 + .5);
+    // The faint light behind the form follows the heart, or the middle of a project.
+    const moose = stop === 0 || stop === stops.length - 1, ease = dt ? 1 - Math.exp(-dt * 3) : 1;
+    glowX += ((moose ? s[30] * .5 + .5 : shape < 1 ? .5 : .62) - glowX) * ease;
+    glowY += ((moose ? s[31] * .5 + .5 : shape < 1 ? .7 : .52) - glowY) * ease;
+    gl.uniform2f(finish.u("heart"), glowX, glowY);
     gl.uniform1f(finish.u("shape"), shape);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    label(s);
-    return s[19];
+    label(s, dt);
+    trace(s[19]);
   }
 
-  // Keeps each note beside the part of the moose that it describes.
-  function label(s) {
-    if (stacked.matches || !onstage) { for (const n of notes) n.style.transform = ""; return; }
-    const w = innerWidth, h = innerHeight, at = [[.8, .14], [.85, .37], [.85, .68]];
-    notes.forEach((note, i) => {
-      const x = Math.min(at[i][0] * w, w - 212), y = Math.max(84, at[i][1] * h), px = (s[25 + i * 5] * .5 + .5) * w, py = (.5 - s[26 + i * 5] * .5) * h;
+  // Finds how many stops down the page the reader is.
+  function place() {
+    const middle = innerHeight / 2;
+    const rest = stops.map((el, i) => {
+      const b = el.getBoundingClientRect();
+      return i === 0 || i === stops.length - 1 ? b.bottom - middle : (b.top + b.bottom) / 2;
+    });
+    let i = 0;
+    while (i < rest.length - 2 && rest[i + 1] < middle) i++;
+    goal = i + Math.min(1, Math.max(0, (middle - rest[i]) / (rest[i + 1] - rest[i])));
+  }
+
+  // Shows the words of the stop the reader is at, and marks it on the pulse.
+  function caption() {
+    const now = Math.round(at);
+    stops.forEach((el, i) => {
+      const seen = still.matches ? +(i === now) : Math.min(1, Math.max(0, (.37 - Math.abs(at - i)) / .11));
+      el.style.setProperty("--seen", seen.toFixed(3));
+      el.classList.toggle("away", seen < .4);
+      if (i === now) leads[0].parentNode.style.setProperty("--seen", seen.toFixed(3));
+    });
+    if (now === stop && marks[now].hasAttribute("aria-current")) return;
+    marks[stop].removeAttribute("aria-current");
+    marks[now].setAttribute("aria-current", "true");
+    stop = now; ends = null; focus = -1;
+  }
+
+  // Where the notes sit, as parts of the window: beside the moose, then beside a project.
+  const MOOSE = [[.8, .14], [.85, .37], [.85, .68]], PROJECT = [[.86, .17], [.86, .7]];
+  // Keeps each note's line on the part of the form that it describes.
+  function label(s, dt) {
+    if (stacked.matches || !onstage) { for (const n of notes[0]) n.style.transform = ""; return; }
+    const w = innerWidth, h = innerHeight, seats = stop ? PROJECT : MOOSE, follow = dt ? 1 - Math.exp(-dt * 7) : 1;
+    const to = leads.map((_, i) => [(s[25 + i * 5] * .5 + .5) * w, (.5 - s[26 + i * 5] * .5) * h]);
+    ends = ends?.map((p, i) => stop ? [p[0] + (to[i][0] - p[0]) * follow, p[1] + (to[i][1] - p[1]) * follow] : to[i]) ?? to;
+    leads.forEach((lead, i) => {
+      const note = notes[stop][i];
+      if (!note) { lead.setAttribute("d", ""); return; }
+      const x = Math.min(seats[i][0] * w, w - (stop ? 190 : 212)), y = Math.max(84, seats[i][1] * h), [px, py] = ends[i];
       note.style.transform = `translate(${x}px, ${y}px)`;
       const from = x - 14, bend = from - Math.min(60, Math.max(16, (from - px) * .3));
-      leads[i].setAttribute("d", `M${from} ${y + 13}H${bend}L${px} ${py}m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0`);
+      lead.setAttribute("d", `M${from} ${y + 13}H${bend}L${px} ${py}m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0`);
     });
   }
   leads.forEach((l) => l.setAttribute("pathLength", 1));
 
-  // The heartbeat monitor plots the same beat that pushes the blood.
-  const pen = document.getElementById("pulse").getContext("2d"), trace = new Array(220).fill(0);
-  function monitor(beat) {
-    trace.push(beat); trace.shift();
-    pen.clearRect(0, 0, 440, 72);
-    pen.strokeStyle = "#e5383b"; pen.lineWidth = 3; pen.lineJoin = "round";
-    pen.beginPath();
-    trace.forEach((v, i) => { const slope = v - (trace[i - 1] ?? v); pen.lineTo(i * 2, 44 - v * 26 - slope * 60); });
-    pen.stroke();
+  // The pulse along the bottom has one heartbeat for each stop.
+  const [ahead, done] = document.querySelectorAll("#pulse path"), dot = document.querySelector("#pulse circle");
+  const bump = (x, at, wide) => Math.exp(-(((x - at) / wide) ** 2));
+  const pulse = (x) => {
+    const u = (x - Math.floor(x) - .5) * innerWidth / stops.length;
+    return 40 + 4 * bump(u, -9, 3) - 27 * bump(u, 0, 3.4) + 10 * bump(u, 8, 3) - 5 * bump(u, 24, 6);
+  };
+  let ruled = 0;
+  function trace(beat) {
+    const w = innerWidth, x = at + .5;
+    if (ruled !== w) {
+      let d = "";
+      for (let i = 0; i <= w; i += 1.5) d += `${i ? "L" : "M"}${i} ${pulse(i / w * stops.length).toFixed(1)}`;
+      ahead.setAttribute("d", d); done.setAttribute("d", d);
+      ruled = w;
+    }
+    const px = x / stops.length * w;
+    done.style.clipPath = `polygon(0 -20px, ${px}px -20px, ${px}px 100px, 0 100px)`;
+    dot.setAttribute("cx", px); dot.setAttribute("cy", pulse(x)); dot.setAttribute("r", 4 + 2.5 * beat);
   }
   const reading = document.getElementById("reading");
 
@@ -271,21 +325,28 @@ async function start() {
     const gap = (now - before) / 1000, dt = Math.min(.034, gap);
     before = now;
     time += dt;
+    place();
+    if (goal > .05) skip();
+    at += (goal - at) * (1 - Math.exp(-dt * 6));
+    if (Math.abs(goal - at) < .0004) at = goal;
+    caption();
     lookX += (aimX - lookX) * (1 - Math.exp(-dt * 3));
     lookY += (aimY - lookY) * (1 - Math.exp(-dt * 3));
     seen += ((focus >= 0 ? 1 : 0) - seen) * (1 - Math.exp(-dt * 8));
     if (shock >= 0) shock = shock > 1.5 ? -1 : shock + dt;
-    monitor(render(Math.max(.001, dt)));
+    render(Math.max(.001, dt));
     if (time > TITLE) root.classList.remove("opening");
     if (time > FORMED) root.classList.add("formed");
-    // Judge speed over half a second, then trade detail for smoothness if needed.
+    // Judge speed over half a second, then trade detail for smoothness if needed:
+    // particles if Blood is the busy part, and resolution if drawing is.
     frames++; spent += gap;
     if (spent > .5) {
       reading.textContent = `Blood moves ${count.toLocaleString("en-US")} particles in ${(blooded / frames).toFixed(1)} ms a frame`;
+      const busy = blooded / frames > 9;
       slow = spent / frames > .0215 && gap < .2 ? slow + 1 : 0;
       if (slow >= 3) {
         slow = 0;
-        if (quality > .6) quality *= .8; else if (count > 16000) count = Math.round(count * .7);
+        if (quality > .6 && !busy) quality *= .8; else if (count > 16000) count = Math.round(count * .7);
       }
       frames = spent = blooded = 0;
     }
@@ -295,13 +356,15 @@ async function start() {
     if (still.matches) { settle(); return; }
     if (!queued && onstage && !document.hidden) queued = requestAnimationFrame((t) => { if (t - before > 250) before = t - 16; frame(t); });
   }
-  // Shows the finished moose without moving anything.
+  // Shows the finished form without moving anything.
   function settle() {
     time = 30.125;
+    place();
+    at = Math.round(goal);
+    caption();
     root.classList.remove("opening");
     root.classList.add("formed");
     render(0);
-    monitor(0);
     reading.textContent = `${count.toLocaleString("en-US")} particles, placed by Blood`;
   }
   function open() {
@@ -333,25 +396,33 @@ async function start() {
   addEventListener("keydown", (e) => { skip(); });
   document.getElementById("replay").addEventListener("click", () => { if (!still.matches) open(); });
   document.getElementById("replay").hidden = still.matches;
-  notes.forEach((note, i) => {
+  notes.forEach((group) => group.forEach((note, i) => {
     const on = () => { focus = i; leads[i].classList.add("on"); }, off = () => { focus = -1; leads[i].classList.remove("on"); };
     note.addEventListener("pointerenter", on); note.addEventListener("pointerleave", off);
     note.addEventListener("focus", on); note.addEventListener("blur", off);
-  });
+  }));
+  // Tabbing to a stop's link brings its form along.
+  stops.forEach((el) => el.addEventListener("focusin", () => {
+    if (el.classList.contains("away")) setTimeout(() => el.scrollIntoView());
+  }));
+  addEventListener("scroll", () => { if (still.matches) requestAnimationFrame(wake); }, { passive: true });
   addEventListener("resize", wake);
   document.addEventListener("visibilitychange", wake);
   still.addEventListener("change", () => { document.getElementById("replay").hidden = still.matches; wake(); });
-  canvas.addEventListener("webglcontextlost", () => { onstage = false; root.classList.remove("opening", "live"); label(); document.getElementById("monitor").hidden = true; });
+  canvas.addEventListener("webglcontextlost", () => { onstage = false; root.classList.remove("opening", "live"); document.getElementById("replay").hidden = true; reading.textContent = ""; });
 
-  document.getElementById("monitor").hidden = false;
-  root.classList.add("live");
-  if (!still.matches) open();
+  place();
+  at = goal;
+  if (!still.matches) { open(); if (goal > .05) skip(); }
   wake();
 }
 
+// Make room for the forms, and find the linked project again in the longer page.
+root.classList.add("live");
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
 // The words wait for their cue only if there is an opening to wait for.
 if (!still.matches) root.classList.add("opening");
 start().catch((error) => {
-  root.classList.remove("opening");
+  root.classList.remove("opening", "live");
   console.error("Could not start the organism:", error);
 });
