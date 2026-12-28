@@ -4,15 +4,14 @@
 #
 #   scripts/pack-release.sh REF SITE_DIR > release.tar.gz
 #
-# SITE_DIR must be the site built from REF (scripts/build-site.sh, or CI's build).
+# SITE_DIR is the site built from REF (scripts/build-site.sh, or CI's build), or for
+# a branch deploy, the branch's built site.
 set -euo pipefail
 export COPYFILE_DISABLE=1   # no macOS ._ metadata files in the archive
 
 REF="${1:?usage: pack-release.sh REF SITE_DIR}"
 SITE="${2:?usage: pack-release.sh REF SITE_DIR}"
-for f in index.html organism.js organism.wasm style.css; do
-  [ -f "$SITE/$f" ] || { echo "No $f in $SITE: build the site first." >&2; exit 1; }
-done
+[ -f "$SITE/index.html" ] || { echo "No index.html in $SITE: build the site first." >&2; exit 1; }
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

@@ -1,0 +1,154 @@
+name: Deploy a branch
+
+# Puts any branch's design live on moosecodes.net, with the same container,
+# security headers, health check and automatic rollback as a release:
+#   Actions > Deploy a branch > Run workflow > branch (e.g. control-room)
+# Back to the latest release:  Actions > Deploy > Run workflow > its tag.
+#
+# The branch's site is built by its kind: organism/ (like main), a Blood package at
+# the top (the design branches), or an Astro site (matrix). It's packed with main's
+# deploy setup, so only the site comes from the branch, and it must load under the
+# production CSP with no violations or errors before it ships.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to deploy (e.g. control-room, matrix)
+        required: true
+
+permissions:
+  contents: read
+
+# The same group as the Deploy workflow: one deploy at a time, never cancelled.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  SITE: https://moosecodes.net
+  BRANCH: ${{ inputs.branch }}
+
+jobs:
+  build:
+    name: Build ${{ inputs.branch }}
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.kind.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.branch }}
+          path: branch
+      - name: What kind of site the branch is
+        id: kind
+        working-directory: branch
+        run: |
+          if [ -d organism ]; then kind=organism
+          elif [ -f package.blood ]; then kind=blood
+          elif [ -f astro.config.mjs ]; then kind=astro
+          else echo "::error::$BRANCH has no organism/, package.blood or astro.config.mjs: nothing to build"; exit 1
+          fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "$BRANCH ($(git rev-parse --short HEAD)) is a $kind site"
+      - if: steps.kind.outputs.kind != 'astro'
+        uses: ./.github/actions/blood
+      - if: steps.kind.outputs.kind == 'astro'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the site
+        env:
+          KIND: ${{ steps.kind.outputs.kind }}
+        run: |
+          case "$KIND" in
+            organism) (cd branch/organism && ./build.sh); out=branch/organism/dist ;;
+            blood) (cd branch && ./build.sh); out=branch/dist ;;
+            astro) (cd branch && npm ci --no-audit --no-fund && npm run build); out=branch/dist ;;
+          esac
+          cp -R "$out" "$RUNNER_TEMP/site"
+          find "$RUNNER_TEMP/site" -maxdepth 1 | sort
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check it under the production CSP
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          SITE_DIR="$RUNNER_TEMP/site" npx playwright test -c playwright.branch.config.ts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: branch-site
+          path: ${{ runner.temp }}/site
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Deploy ${{ inputs.branch }} to moosecodes.net
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags, for the release name
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: branch-site
+          path: ${{ runner.temp }}/site
+
+      # The server accepts only names like vX.Y.Z-<sha>: the latest release's tag,
+      # with the branch's commit. version.txt shows it on the live site.
+      - name: Name the release
+        id: release
+        env:
+          SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          latest="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' origin/main)"
+          name="$latest-$SHA"
+          [[ "$name" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{7,40}$ ]] || { echo "::error::Bad release name '$name'"; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Deploying $BRANCH as $name"
+
+      - name: Ship it
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          NAME: ${{ steps.release.outputs.name }}
+        run: |
+          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::Secrets missing: run deploy/ci/install-ci-access.sh once"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # main's files (the deploy setup) plus the branch's built site.
+          scripts/pack-release.sh HEAD "$RUNNER_TEMP/site" |
+            ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+                -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "$NAME"
+
+      - name: Check the live site
+        env:
+          NAME: ${{ steps.release.outputs.name }}
+        run: |
+          live=""
+          for _ in $(seq 1 24); do
+            live="$(curl -fsS "$SITE/version.txt" || true)"
+            if [ "$live" = "$NAME" ] && [ "$(curl -fsS "$SITE/health" || true)" = ok ]; then
+              echo "Live: $live"
+              {
+                echo "### $BRANCH is live on $SITE"
+                echo "Release \`$live\`. To go back: **Actions > Deploy > Run workflow** with the latest tag."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::$SITE reports '$live', expected '$NAME'"; exit 1
+
+      - name: Clean up the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

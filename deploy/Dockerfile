@@ -13,8 +13,10 @@ FROM ${REGISTRY}/caddy:2.10.2-alpine
 RUN setcap -r /usr/bin/caddy
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY site /srv
-# Not part of the Blood build, so a sync never removes them.
-COPY deploy/404.html deploy/robots.txt /srv/
+# A 404 page and robots.txt for a site that brings none of its own (the organism's
+# build has neither; a branch deploy of the Astro site keeps its own).
+COPY deploy/404.html deploy/robots.txt /tmp/defaults/
+RUN cp -n /tmp/defaults/* /srv/ && rm -rf /tmp/defaults
 # Last, so a new release name doesn't invalidate the cached layers above.
 ARG RELEASE=dev
 RUN printf '%s\n' "$RELEASE" > /srv/version.txt

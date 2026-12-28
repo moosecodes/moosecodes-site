@@ -261,7 +261,7 @@ The other designs the Blood project explored are branches here too, each with it
 | `soundstage` | The Soundstage |
 | `blood-scaffold` | The first scaffold, before any of them |
 
-To preview one: `git switch control-room && ./build.sh && python3 -m http.server 8000 -d dist`, then `git switch main` to come back. The tag `blood-start` marks where the Blood site replaced the Astro one.
+To preview one: `git switch control-room && ./build.sh && python3 -m http.server 8000 -d dist`, then `git switch main` to come back. To put one live: **Actions → Deploy a branch** with its name (it must pass the production CSP check first; `blood-scaffold` doesn't), and **Actions → Deploy** with the latest tag to go back. The tag `blood-start` marks where the Blood site replaced the Astro one.
 
 ## The previous site: the `matrix` branch
 
