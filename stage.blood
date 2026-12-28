@@ -1,0 +1,177 @@
+namespace moosecodes.stage
+
+/// The opening, seven projects and the finale.
+pub const SCENES: u64 = 9
+pub const HEADER: u64 = 64
+pub const PROPS: u64 = 3600
+const APART: f32 = 13.0
+
+/// Where a set stands, and the way it faces.
+@derive(Copy)
+pub struct Place { pub at: V3, pub turn: f32 }
+
+/// Sets stand on both sides of the track, each turned toward the camera.
+pub fn set_place(i: u64) -> Place {
+    let z = 0.0 - i.to_f32() * APART
+    if i == 0 || i >= SCENES - 1 { return Place { at: v3(0.0, 0.0, z), turn: 0.0 } }
+    let side: f32 = if i % 2 == 1 { 1.0 } else { -1.0 }
+    Place { at: v3(side * 5.6, 0.0, z), turn: side * -0.9 }
+}
+
+/// One camera view. `shift` slides the picture across the screen to leave room for text.
+@derive(Copy)
+pub struct Shot { pub eye: V3, pub target: V3, pub shift_x: f32, pub shift_y: f32, pub slope: f32 }
+
+pub fn stop_shot(i: u64, narrow: bool) -> Shot {
+    let place = set_place(i)
+    let slope: f32 = if narrow { 0.56 } else { 0.35 }
+    let shift_y: f32 = if narrow { 0.38 } else { 0.10 }
+    if i == 0 {
+        return Shot { eye: v3(if narrow { 0.0 } else { -1.6 }, 1.15, if narrow { 12.5 } else { 11.0 }), target: v3(0.0, 2.1, 0.0), shift_x: if narrow { 0.0 } else { 0.32 }, shift_y, slope }
+    }
+    if i >= SCENES - 1 {
+        return Shot { eye: place.at.add(v3(if narrow { 0.0 } else { -1.2 }, 1.0, 9.5)), target: place.at.add(v3(0.0, 2.1, -1.0)), shift_x: if narrow { 0.0 } else { 0.3 }, shift_y, slope }
+    }
+    let front = yaw(place.turn).apply(v3(if narrow { 0.0 } else { 0.10 }, 0.0, 1.0)).unit()
+    let away: f32 = if narrow { 9.6 } else { 8.3 }
+    Shot { eye: place.at.add(front.scale(away)).add(v3(0.0, 2.05, 0.0)), target: place.at.add(v3(0.0, 1.62, 0.0)), shift_x: if narrow { 0.0 } else { 0.3 }, shift_y, slope }
+}
+
+/// The view at `at` stops along the track. It rests at each stop.
+pub fn flight(at: f32, narrow: bool) -> Shot {
+    let last = (SCENES - 1).to_f32()
+    let p = std.f32.clamp(at, 0.0, last)
+    let from = std.f32.min(std.f32.floor(p), last - 1.0)
+    let i = from.to_u64()
+    let t = smooth((p - from - 0.14) / 0.72)
+    let a = stop_shot(i, narrow)
+    let b = stop_shot(i + 1, narrow)
+    // The camera sinks toward the floor on the way, and leads with its gaze.
+    let dip = 4.0 * t * (1.0 - t)
+    Shot {
+        eye: a.eye.toward(b.eye, t).add(v3(0.0, -0.75 * dip, 0.0)),
+        target: a.target.toward(b.target, smooth(t * 1.12)),
+        shift_x: mix(a.shift_x, b.shift_x, t),
+        shift_y: mix(a.shift_y, b.shift_y, t),
+        slope: a.slope,
+    }
+}
+
+/// How brightly scene `i` is lit when the camera is at `at`, from 0 to 1.
+pub fn cue(i: u64, at: f32) -> f32 {
+    let away = std.f32.abs(at - i.to_f32())
+    let up = smooth((0.5 - away) / 0.3)
+    // The lamps stutter once as they strike.
+    if away > 0.33 && away < 0.37 { up * 0.4 } else { up }
+}
+
+/// The key lamp for a scene. It is the only light that casts shadows.
+@derive(Copy)
+pub struct Key { pub from: V3, pub to: V3, pub color: V3, pub cone: f32 }
+
+pub fn key_light(i: u64) -> Key {
+    let place = set_place(i)
+    let q = yaw(place.turn)
+    let key = match i {
+        0 => Key { from: v3(-5.0, 6.6, 5.5), to: v3(0.0, 1.5, 0.4), color: v3(0.55, 0.72, 1.0).scale(70.0), cone: 0.52 }
+        1 => Key { from: v3(-3.6, 5.4, 3.4), to: v3(0.1, 1.2, -0.7), color: v3(1.0, 0.72, 0.42).scale(88.0), cone: 0.52 }
+        2 => Key { from: v3(3.8, 5.8, 3.6), to: v3(0.0, 1.2, -0.6), color: v3(1.0, 0.84, 0.62).scale(84.0), cone: 0.52 }
+        3 => Key { from: v3(-3.4, 6.0, 3.2), to: v3(-0.1, 1.2, -0.6), color: v3(1.0, 0.70, 0.40).scale(92.0), cone: 0.50 }
+        4 => Key { from: v3(1.6, 7.2, 2.6), to: v3(0.0, 0.8, -0.8), color: v3(1.0, 0.90, 0.74).scale(120.0), cone: 0.26 }
+        5 => Key { from: v3(-4.2, 5.2, 2.0), to: v3(0.0, 0.8, 0.0), color: v3(1.0, 0.80, 0.54).scale(84.0), cone: 0.56 }
+        6 => Key { from: v3(3.6, 5.6, 3.4), to: v3(0.0, 1.1, -0.4), color: v3(0.50, 0.68, 1.0).scale(70.0), cone: 0.52 }
+        7 => Key { from: v3(-2.6, 6.2, 4.2), to: v3(0.0, 1.5, -0.8), color: v3(0.96, 0.80, 0.92).scale(70.0), cone: 0.48 }
+        _ => Key { from: v3(2.6, 6.8, -10.5), to: v3(-0.4, 0.5, 1.6), color: v3(1.0, 0.70, 0.40).scale(120.0), cone: 0.62 }
+    }
+    Key { from: q.apply(key.from).add(place.at), to: q.apply(key.to).add(place.at), ..key }
+}
+
+/// The lamp or window that the set itself seems to be lit by.
+priv fn practical(i: u64) -> (V3, V3) {
+    let place = set_place(i)
+    let (at, color) = match i {
+        0 => (v3(0.0, 2.6, 2.6), v3(1.0, 0.55, 0.22).scale(9.0))
+        1 => (v3(1.2, 1.4, 0.5), v3(0.9, 0.9, 0.45).scale(1.6))
+        2 => (v3(0.0, 2.2, 0.4), v3(1.0, 0.66, 0.32).scale(3.2))
+        3 => (v3(-0.9, 1.5, 0.6), v3(1.0, 0.60, 0.26).scale(2.6))
+        4 => (v3(0.0, 0.75, 0.5), v3(1.0, 0.60, 0.30).scale(1.8))
+        5 => (v3(0.4, 1.6, 1.0), v3(1.0, 0.66, 0.34).scale(1.0))
+        6 => (v3(0.0, 2.1, -0.3), v3(1.0, 0.66, 0.32).scale(4.6))
+        7 => (v3(0.0, 2.2, 1.5), v3(0.8, 0.36, 1.0).scale(6.0))
+        _ => (v3(0.0, 3.0, -3.8), v3(1.0, 0.60, 0.32).scale(5.0))
+    }
+    (yaw(place.turn).apply(at).add(place.at), color)
+}
+
+/// A column-major matrix that takes the world to a view from `eye`.
+pub fn view_matrix(eye: V3, target: V3, px: f32, py: f32, shift_x: f32, shift_y: f32, near: f32, far: f32) -> [f32; 16] {
+    let back = eye.sub(target).unit()
+    let right = v3(0.0, 1.0, 0.0).cross(back).unit()
+    let up = back.cross(right)
+    let a = (far + near) / (near - far)
+    let b = 2.0 * far * near / (near - far)
+    let ex = 0.0 - right.dot(eye)
+    let ey = 0.0 - up.dot(eye)
+    let ez = 0.0 - back.dot(eye)
+    [
+        px * right.x - shift_x * back.x, py * up.x - shift_y * back.x, a * back.x, 0.0 - back.x,
+        px * right.y - shift_x * back.y, py * up.y - shift_y * back.y, a * back.y, 0.0 - back.y,
+        px * right.z - shift_x * back.z, py * up.z - shift_y * back.z, a * back.z, 0.0 - back.z,
+        px * ex - shift_x * ez, py * ey - shift_y * ez, a * ez + b, 0.0 - ez,
+    ]
+}
+
+priv fn put(mut out: [f32], k: u64, p: V3) {
+    out[k] = p.x
+    out[k + 1] = p.y
+    out[k + 2] = p.z
+}
+
+/// Writes one frame: 64 numbers for the camera and lights, then the props. The
+/// numbers are the camera matrix (16), the lamp's matrix (16), the camera's
+/// place (3) and focus distance, the lamp's place (3) and cone, its color (3) and
+/// the scene, its direction (3) and cue, then the set's own light (3 and 3).
+/// Returns how many props there are, or 0 if they do not fit.
+@export("stage_frame")
+pub fn root(mut out: [f32], at: f32, time: f32, aspect: f32, narrow: u32, lean_x: f32, lean_y: f32) -> u32 {
+    let last = (SCENES - 1).to_f32()
+    let here = std.f32.clamp(at, 0.0, last)
+    let shape = std.f32.max(0.3, aspect)
+    let shot = flight(here, narrow != 0)
+    let side = v3(0.0, 1.0, 0.0).cross(shot.eye.sub(shot.target)).unit()
+    let eye = shot.eye.add(side.scale(std.f32.clamp(lean_x, -1.0, 1.0) * 0.4)).add(v3(0.0, std.f32.clamp(lean_y, -1.0, 1.0) * 0.22, 0.0))
+    let scene = std.f32.floor(here + 0.5).to_u64()
+
+    let s = Shop.new(PROPS)
+    for i in 0..SCENES {
+        // Only sets near the camera are built.
+        let away = i.to_f32() - here
+        if away > -1.1 && away < 2.05 { build_set(mut s, i, time) }
+    }
+    build_track(mut s, eye.z)
+    if HEADER + s.out.len() > out.len() { return 0 }
+
+    let m = view_matrix(eye, shot.target, 1.0 / (shot.slope * shape), 1.0 / shot.slope, shot.shift_x, shot.shift_y, 0.2, 90.0)
+    let key = key_light(scene)
+    let wide = 1.0 / std.f32.tan(key.cone * 1.06)
+    let l = view_matrix(key.from, key.to, wide, wide, 0.0, 0.0, 1.0, 30.0)
+    let lit = cue(scene, here)
+    for i in 0..16 {
+        out[i] = m[i]
+        out[16 + i] = l[i]
+    }
+    put(mut out, 32, eye)
+    out[35] = set_place(scene).at.add(v3(0.0, 1.5, 0.0)).sub(eye).size()
+    put(mut out, 36, key.from)
+    out[39] = std.f32.cos(key.cone)
+    put(mut out, 40, key.color.scale(lit))
+    out[43] = scene.to_f32()
+    put(mut out, 44, key.to.sub(key.from).unit())
+    out[47] = lit
+    let (lamp, glow) = practical(scene)
+    put(mut out, 48, lamp)
+    put(mut out, 51, glow.scale(0.12 + 0.88 * lit))
+    for i in 54..HEADER { out[i] = 0.0 }
+    for i in 0..s.out.len() { out[HEADER + i] = s.out[i] }
+    s.count.to_u32()
+}

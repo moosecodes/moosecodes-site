@@ -1,0 +1,141 @@
+namespace moosecodes.stage
+
+/// Numbers per prop: center (3), half size (3), rotation (4), color (3), shape
+/// and scene, roughness (negative for metal), and glow.
+pub const PROP: u64 = 16
+
+pub const BOX: f32 = 0.0
+pub const DRUM: f32 = 1.0
+pub const BALL: f32 = 2.0
+
+/// A rotation.
+@derive(Copy)
+pub struct Turn { pub x: f32 = 0.0, pub y: f32 = 0.0, pub z: f32 = 0.0, pub w: f32 = 1.0 }
+
+pub fn yaw(a: f32) -> Turn {
+    let (s, c) = std.f32.sin_cos(a * 0.5)
+    Turn { y: s, w: c }
+}
+pub fn pitch(a: f32) -> Turn {
+    let (s, c) = std.f32.sin_cos(a * 0.5)
+    Turn { x: s, w: c }
+}
+pub fn roll(a: f32) -> Turn {
+    let (s, c) = std.f32.sin_cos(a * 0.5)
+    Turn { z: s, w: c }
+}
+/// Turns by `b` first, then by `a`.
+pub fn Turn.after(a: Turn, b: Turn) -> Turn {
+    Turn {
+        x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+        w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+    }
+}
+pub fn Turn.apply(q: Turn, p: V3) -> V3 {
+    let u = v3(q.x, q.y, q.z)
+    let t = u.cross(p).scale(2.0)
+    p.add(t.scale(q.w)).add(u.cross(t))
+}
+
+/// What a prop is made of. A `rough` below 0 means metal.
+@derive(Copy)
+pub struct Paint { pub r: f32, pub g: f32, pub b: f32, pub rough: f32 = 0.7, pub glow: f32 = 0.0 }
+
+pub fn paint(r: f32, g: f32, b: f32) -> Paint { Paint { r, g, b } }
+pub fn metal(k: f32) -> Paint { Paint { r: k, g: k * 0.97, b: k * 0.93, rough: -0.35 } }
+pub fn light(r: f32, g: f32, b: f32, glow: f32) -> Paint { Paint { r, g, b, glow } }
+pub fn Paint.shade(p: Paint, k: f32) -> Paint { Paint { r: p.r * k, g: p.g * k, b: p.b * k, ..p } }
+
+/// Builds props in a set's own space, where `z` faces the audience.
+pub struct Shop { pub out: Vec<f32>, pub origin: V3 = V3 {}, pub turn: Turn = Turn {}, pub scene: f32 = 0.0, pub count: u64 = 0 }
+
+pub fn Shop.new(capacity: u64) -> Shop { Shop { out: Vec.with_capacity<f32>(capacity * PROP) } }
+
+/// Adds one prop. `half` is half its size along each side.
+pub fn Shop.add(mut s: Shop, shape: f32, at: V3, half: V3, turn: Turn, p: Paint) {
+    let c = s.turn.apply(at).add(s.origin)
+    let q = s.turn.after(turn)
+    s.out.push(c.x)
+    s.out.push(c.y)
+    s.out.push(c.z)
+    s.out.push(half.x)
+    s.out.push(half.y)
+    s.out.push(half.z)
+    s.out.push(q.x)
+    s.out.push(q.y)
+    s.out.push(q.z)
+    s.out.push(q.w)
+    s.out.push(p.r)
+    s.out.push(p.g)
+    s.out.push(p.b)
+    s.out.push(shape + s.scene * 4.0)
+    s.out.push(p.rough)
+    s.out.push(p.glow)
+    s.count += 1
+}
+
+/// A box of size `size` that stands on `foot`.
+pub fn Shop.block(mut s: Shop, foot: V3, size: V3, p: Paint) {
+    s.add(BOX, foot.add(v3(0.0, size.y * 0.5, 0.0)), size.scale(0.5), Turn {}, p)
+}
+pub fn Shop.leaning(mut s: Shop, center: V3, size: V3, turn: Turn, p: Paint) {
+    s.add(BOX, center, size.scale(0.5), turn, p)
+}
+pub fn Shop.post(mut s: Shop, foot: V3, radius: f32, tall: f32, p: Paint) {
+    s.add(DRUM, foot.add(v3(0.0, tall * 0.5, 0.0)), v3(radius, tall * 0.5, radius), Turn {}, p)
+}
+pub fn Shop.ball(mut s: Shop, center: V3, half: V3, p: Paint) { s.add(BALL, center, half, Turn {}, p) }
+
+/// A round bar from `a` to `b`.
+pub fn Shop.rod(mut s: Shop, a: V3, b: V3, radius: f32, p: Paint) {
+    let way = b.sub(a)
+    let long = way.size()
+    let d = way.unit()
+    // The shortest turn from straight up to `d`.
+    let q = if d.y < -0.9999 { Turn { x: 1.0, w: 0.0 } } else {
+        let w = std.f32.sqrt((1.0 + d.y) * 0.5)
+        Turn { x: d.z / (2.0 * w), z: 0.0 - d.x / (2.0 * w), w }
+    }
+    s.add(DRUM, a.toward(b, 0.5), v3(radius, long * 0.5, radius), q, p)
+}
+
+/// The dots of a capital letter, one number per row from the top.
+priv fn letter_rows(letter: u8) -> [u8; 7] {
+    match letter {
+        'A' => [14, 17, 17, 31, 17, 17, 17]
+        'C' => [15, 16, 16, 16, 16, 16, 15]
+        'D' => [30, 17, 17, 17, 17, 17, 30]
+        'E' => [31, 16, 16, 30, 16, 16, 31]
+        'F' => [31, 16, 16, 30, 16, 16, 16]
+        'I' => [14, 4, 4, 4, 4, 4, 14]
+        'K' => [17, 18, 20, 24, 20, 18, 17]
+        'M' => [17, 27, 21, 21, 17, 17, 17]
+        'O' => [14, 17, 17, 17, 17, 17, 14]
+        'P' => [30, 17, 17, 30, 16, 16, 16]
+        _ => [15, 16, 16, 14, 1, 1, 30]
+    }
+}
+
+/// Spells `text` in dots, each `pitch` apart, with its top left at `at`.
+/// `bright` is multiplied by a chase that runs along the letters.
+pub fn Shop.spell(mut s: Shop, text: str, at: V3, pitch: f32, shape: f32, p: Paint, time: f32) {
+    for i in 0..text.len() {
+        let rows = letter_rows(text.byte(i))
+        for row in 0..7 {
+            for col in 0..5 {
+                let bit: u8 = 16
+                if rows[row] & (bit >> col.to_u8()) != 0 {
+                    let x = (i * 6 + col).to_f32()
+                    let flick = 0.88 + 0.12 * std.f32.sin(time * 5.0 - x * 0.55 + row.to_f32() * 0.3)
+                    let size: f32 = if shape == BALL { 0.36 } else { 0.47 }
+                    s.add(
+                        shape, at.add(v3(x * pitch, 0.0 - row.to_f32() * pitch, 0.0)), v3(pitch, pitch, pitch).scale(size),
+                        Turn {}, Paint { glow: p.glow * flick, ..p },
+                    )
+                }
+            }
+        }
+    }
+}
