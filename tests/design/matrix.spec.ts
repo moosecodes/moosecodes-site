@@ -10,7 +10,7 @@ const PROJECTS = [
 ];
 
 test('Blood starts the city', async ({ page }) => {
-  const problems = await openWithProductionCsp(page);
+  const problems = await openWithProductionCsp(page, '/matrix/');
   await expect(page.locator('html')).toHaveClass(/\blive\b/, { timeout: 20_000 });
   const size = await page.locator('#city').evaluate((c: HTMLCanvasElement) => c.width * c.height);
   expect(size).toBeGreaterThan(0);
@@ -18,7 +18,7 @@ test('Blood starts the city', async ({ page }) => {
 });
 
 test("Blood's page has every project, each with a summary and a link", async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/matrix/');
   for (const id of PROJECTS) {
     const project = page.locator(`[id="${id}"]`);
     await expect(project, id).toHaveCount(1);
@@ -28,13 +28,13 @@ test("Blood's page has every project, each with a summary and a link", async ({ 
 });
 
 test('a project link in the address lands on that project', async ({ page }) => {
-  await page.goto('/#shortlinks');
+  await page.goto('/matrix/#shortlinks');
   await expect(page.locator('html')).toHaveClass(/\blive\b/, { timeout: 20_000 });
   await expect(page.locator('#shortlinks')).toBeInViewport({ ratio: 0.1 });
 });
 
 test('headings decode themselves back to their real text', async ({ page, request }) => {
-  const html = await (await request.get('/')).text();
+  const html = await (await request.get('/matrix/')).text();
   const real = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)![1].replace(/<[^>]+>/g, '').trim();
   // Record every state the heading passes through, from before the page's own script
   // runs: "MooseCodes" decodes in under a second.
@@ -46,7 +46,7 @@ test('headings decode themselves back to their real text', async ({ page, reques
       if (h1) seen.push({ text: h1.textContent ?? '', label: h1.getAttribute('aria-label') });
     }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['aria-label'] });
   });
-  await page.goto('/');
+  await page.goto('/matrix/');
   // It ends on the real text, with no label left.
   await expect(page.locator('h1')).toHaveText(real, { timeout: 20_000 });
   await expect(page.locator('h1')).not.toHaveAttribute('aria-label');

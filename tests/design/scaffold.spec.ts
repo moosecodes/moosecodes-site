@@ -4,7 +4,7 @@
 import { expect, openWithProductionCsp, test } from '../helpers';
 
 test('Blood writes the heading', async ({ page }) => {
-  const problems = await openWithProductionCsp(page);
+  const problems = await openWithProductionCsp(page, '/');
   // main.blood's app_heading returns the site's name.
   await expect(page.locator('#heading')).toHaveText('Moosecodes', { timeout: 20_000 });
   expect(problems).toEqual([]);

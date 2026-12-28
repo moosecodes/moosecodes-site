@@ -10,7 +10,7 @@ feeds filling a front page, a chat solving a phrase, a password sealed into a va
 stream. Then they flow back into the moose. The camera circles once
 on the way, so the last view matches the first.
 
-Building needs Blood 0.0.26, which `package.blood` pins (`toolchain`), Clang and `wasm-ld` (`brew install llvm lld` on macOS).
+Building needs Blood 0.0.26, which the workspace pins (`workspace.blood` at the top of the repo), Clang and `wasm-ld` (`brew install llvm lld` on macOS).
 
 ```sh
 blood test                           # run the tests

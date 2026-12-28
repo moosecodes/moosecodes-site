@@ -1,5 +1,5 @@
-# Built by ./build.sh (CI builds it for every push and release)
-/dist/
+# Built by ./build.sh and each design's build.sh (CI builds them for every push and release)
+dist/
 # Blood's local store
 .blood/
 

@@ -11,7 +11,7 @@ test.describe('the beam', () => {
   test.describe.configure({ timeout: 90_000 });
 
   test('Blood starts the console and steers the beam', async ({ page }) => {
-    const problems = await openWithProductionCsp(page);
+    const problems = await openWithProductionCsp(page, '/control-room/');
     // console.js writes the beam's stroke count once Blood is running.
     await expect(page.locator('#trace')).toContainText('strokes a frame', { timeout: 60_000 });
     await expect(page.locator('html')).toHaveClass(/\blive\b/);
@@ -19,7 +19,7 @@ test.describe('the beam', () => {
   });
 
   test('the power switch turns the machine off', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/control-room/');
     await expect(page.locator('#trace')).toContainText('strokes a frame', { timeout: 60_000 });
     await page.locator('#power').click();
     await expect(page.locator('#power')).toHaveAttribute('aria-checked', 'false');
@@ -28,7 +28,7 @@ test.describe('the beam', () => {
 });
 
 test('the selector and the channel keys switch the project', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/control-room/');
   const memos = page.locator('#memos article');
   const keys = page.locator('[data-channel]');
   const showing = async (i: number) => {
@@ -52,7 +52,7 @@ test('the selector and the channel keys switch the project', async ({ page }) =>
 });
 
 test('every project has a figure, a label, a picture and a key', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/control-room/');
   const memos = await page.locator('#memos article').evaluateAll((all) =>
     all.map((m) => ({ id: m.id, ...(m as HTMLElement).dataset })),
   );

@@ -10,7 +10,7 @@ const PROJECTS = [
 ];
 
 test('Blood starts the city', async ({ page }) => {
-  const problems = await openWithProductionCsp(page);
+  const problems = await openWithProductionCsp(page, '/city/');
   await expect(page.locator('html')).toHaveClass(/\blive\b/, { timeout: 20_000 });
   const size = await page.locator('#city').evaluate((c: HTMLCanvasElement) => c.width * c.height);
   expect(size).toBeGreaterThan(0);
@@ -18,7 +18,7 @@ test('Blood starts the city', async ({ page }) => {
 });
 
 test("Blood's page has every project, each with a summary and a link", async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/city/');
   for (const id of PROJECTS) {
     const project = page.locator(`[id="${id}"]`);
     await expect(project, id).toHaveCount(1);
@@ -28,7 +28,7 @@ test("Blood's page has every project, each with a summary and a link", async ({ 
 });
 
 test('a project link in the address lands on that project', async ({ page }) => {
-  await page.goto('/#shortlinks');
+  await page.goto('/city/#shortlinks');
   await expect(page.locator('html')).toHaveClass(/\blive\b/, { timeout: 20_000 });
   await expect(page.locator('#shortlinks')).toBeInViewport({ ratio: 0.1 });
 });
