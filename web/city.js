@@ -6,18 +6,31 @@ const stops = [...document.querySelectorAll("[data-stop]")];
 const narrow = matchMedia("(max-width: 900px), (max-aspect-ratio: 11/10)");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-const SKY = `
+// Falling code, shared by the sky, the lake and every wall.
+const CODE = `
+uniform sampler2D glyphs; uniform float time;
+const vec3 GREEN = vec3(.05, 1.0, .36);
+float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// Each column drops a bright head with a fading tail. "p" counts columns and rows.
+vec3 rain(vec2 p, float salt) {
+  vec2 cell = floor(p), inside = p - cell;
+  float own = dice(vec2(cell.x, salt)), tail = 12.0 + 22.0 * dice(vec2(salt, cell.x + 9.0));
+  float drop = fract((cell.y + time * (3.0 + own * 8.0)) / tail + own * 7.0);
+  float shape = floor(64.0 * dice(cell + floor(time * (.4 + own) + own * 5.0) * 3.0 + salt));
+  vec2 slot = vec2(mod(shape, 8.0), floor(shape / 8.0));
+  float ink = textureGrad(glyphs, (slot + inside) / 8.0, dFdx(p) / 8.0, dFdy(p) / 8.0).r;
+  float head = 1.0 - step(1.0, drop * tail);
+  return ink * (mix(GREEN, vec3(.85, 1.0, .9), head) * (pow(1.0 - drop, 1.7) + head * .4));
+}
+vec3 glow(float h) { return vec3(.0, .012, .006) + vec3(.01, .20, .085) * exp(-max(h, 0.0) * 7.0); }
 vec3 sky(vec3 d) {
-  float h = max(d.y, 0.0);
-  vec3 c = mix(vec3(1.0, .82, .60), vec3(1.0, .60, .38), smoothstep(0.0, .22, h));
-  c = mix(c, vec3(.96, .42, .27), smoothstep(.16, .62, h));
-  float sun = dot(d, normalize(vec3(-.13, .10, -1.0)));
-  c = mix(c, vec3(1.0, .87, .62), .8 * smoothstep(.90, 1.0, sun));
-  return mix(c, vec3(1.0, .96, .80), smoothstep(.9958, .9963, sun));
+  float turn = atan(d.x, -d.z), h = d.y / length(d.xz);
+  vec3 near = rain(vec2(turn * 34.0, h * 27.0), 3.0), far = rain(vec2(turn * 80.0, h * 64.0), 8.0);
+  return glow(h) + near * .62 + far * .38;
 }
 vec3 haze(vec3 c, vec3 way) {
   float far = length(way);
-  return mix(sky(normalize(vec3(way.x, 0.0, way.z)) + vec3(0.0, .02, 0.0)), c, exp(-far * far * .0000165 - far * .0012));
+  return mix(glow(.02), c, exp(-far * far * .000012 - far * .0016));
 }`;
 
 const SHADERS = {
@@ -28,89 +41,77 @@ in vec3 way; out vec4 color;
 void main() { color = vec4(sky(normalize(way)), 1.0); }`],
 
   ground: [`
-in vec3 corner; uniform mat4 view; uniform vec3 eye; out vec3 spot;
+in vec3 corner; uniform mat4 view; out vec3 spot;
 void main() { spot = vec3(corner.x * 4000.0, 0.0, corner.z * 4000.0); gl_Position = view * vec4(spot, 1.0); }`, `
-in vec3 spot; uniform vec3 eye; uniform float time; out vec4 color;
+in vec3 spot; uniform vec3 eye; out vec4 color;
 void main() {
-  vec3 way = spot - eye;
-  vec3 c = vec3(.20, .045, .07);
+  vec3 way = spot - eye, c;
   if (spot.z < -198.0) {
-    // The lake mirrors the sky, with a path of light under the sun.
-    float wave = sin(spot.z * .9 + time * 1.1 + sin(spot.x * .21 + time * .4) * 2.0);
-    c = mix(vec3(.80, .27, .20), vec3(1.0, .66, .42), smoothstep(-200.0, -620.0, spot.z));
-    float calm = smoothstep(-260.0, -700.0, spot.z);
-    c -= .035 * wave * (1.0 - calm);
-    c = mix(c, haze(c, way), .5);
-    float path = abs(way.x - way.z * .13) / (5.0 - way.z * .075);
-    float glint = mix(smoothstep(-.4, .6, wave), .7, calm);
-    color = vec4(mix(c, vec3(1.0, .95, .78), smoothstep(1.0, .1, path) * glint * .85), 1.0);
-    return;
-  } else if (spot.z > -192.0) {
-    vec2 lane = abs(fract(vec2(spot.x / 8.0, (104.0 - spot.z) / 8.0)) - .5) * 8.0;
-    float road = 1.0 - smoothstep(1.0, 1.1, min(4.0 - lane.x, 4.0 - lane.y));
-    c = mix(vec3(.25, .06, .08), vec3(.33, .08, .09), road);
+    // The lake mirrors the falling code, broken up by the waves.
+    vec3 d = normalize(way);
+    float wave = sin(spot.z * .8 + time * 1.2 + sin(spot.x * .2 + time * .5) * 2.0);
+    d.x += wave * .006;
+    d.y = -d.y * (1.0 + wave * .03);
+    c = sky(d) * (.75 + .25 * wave) + vec3(.0, .02, .01);
+  } else {
+    vec2 lane = abs(fract(vec2(spot.x, 104.0 - spot.z) / 8.0) - .5) * 8.0;
+    vec2 soft = fwidth(spot.xz);
+    float line = max(smoothstep(.12 + soft.x, .0, abs(lane.x - 2.9)), smoothstep(.12 + soft.y, .0, abs(lane.y - 2.9)));
+    c = haze(vec3(.0, .02, .01) + GREEN * line * .22 * step(-192.0, spot.z), way);
   }
-  color = vec4(haze(c, way), 1.0);
+  color = vec4(c, 1.0);
 }`],
 
   blocks: [`
 in vec3 corner; in vec3 side; in vec3 at; in vec3 size; in vec2 kind;
-uniform mat4 view; uniform vec3 eye; uniform float rise;
-out vec3 spot; out vec3 face; out vec2 wall; flat out vec2 look; out float high;
+uniform mat4 view; uniform float rise;
+out vec3 spot; out vec3 local; out vec3 face; flat out vec3 span; flat out vec2 look;
 void main() {
   spot = at + vec3(corner.x * size.x * .5, (corner.y * .5 + .5) * size.y, corner.z * size.z * .5);
   // Buildings grow out of the ground, nearest first.
   float wait = clamp((100.0 - at.z) / 300.0, 0.0, 1.0);
   spot.y *= smoothstep(wait * .55, wait * .55 + .45, rise);
+  local = corner * size * .5;
+  span = size * .5;
   face = side;
-  high = spot.y;
-  wall = vec2(abs(side.x) > .5 ? corner.z * size.z * .5 : corner.x * size.x * .5, spot.y);
   look = kind;
   gl_Position = view * vec4(spot, 1.0);
 }`, `
-in vec3 spot; in vec3 face; in vec2 wall; flat in vec2 look; in float high;
+in vec3 spot; in vec3 local; in vec3 face; flat in vec3 span; flat in vec2 look;
 uniform vec3 eye; out vec4 color;
-float dice(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void main() {
   vec3 way = spot - eye;
-  float top = max(face.y, 0.0), west = max(-face.x, 0.0), east = max(face.x, 0.0), sunny = max(-face.z, 0.0);
+  float top = max(face.y, 0.0), flank = abs(face.x);
   int m = int(look.x + .5);
+  // How close this point is to the box's nearest edge, for the outline.
+  vec3 gap = span - abs(local) + abs(face) * 99.0;
+  float edge = min(gap.x, min(gap.y, gap.z)), soft = length(fwidth(local));
+  float line = smoothstep(.07 + soft, .02, edge) * min(1.0, .25 / soft);
   vec3 c;
   if (m == 0) {
-    vec3 tone = mix(vec3(.36, .08, .12), vec3(.50, .13, .13), look.y);
-    c = tone * (1.0 + west * .75 + east * .28 + sunny * 1.3);
-    c = mix(c, vec3(.93, .42, .27), top * .8);
-    if (top < .5) {
-      vec2 cell = wall / vec2(.95, 1.25);
-      vec2 f = fract(cell);
-      vec2 soft = fwidth(cell);
-      float pane = smoothstep(.22, .22 + soft.x, f.x) * smoothstep(.78, .78 - soft.x, f.x)
-                 * smoothstep(.25, .25 + soft.y, f.y) * smoothstep(.75, .75 - soft.y, f.y);
-      float lit = step(.70, dice(vec3(floor(cell), look.y * 91.0 + face.x * 3.0 + face.z)));
-      float near = 1.0 - smoothstep(.35, .9, max(soft.x, soft.y));
-      vec3 window = mix(c * .62, vec3(1.0, .80, .46), lit);
-      c = mix(mix(c, vec3(.62, .27, .19), .25), mix(c, window, pane), near);
-      c *= .62 + .38 * smoothstep(0.0, 9.0, high);
-    }
-  } else if (m == 1) c = vec3(.17, .03, .06) * (1.0 + top * 2.0 + west);
-  else if (m == 2) c = mix(vec3(.95, .74, .56), vec3(1.0, .93, .80), clamp(top + west * .7, 0.0, 1.0)) * (1.0 - east * .16);
-  else if (m == 3) c = vec3(1.0, .93, .74);
-  else if (m == 4) c = vec3(1.0, .90, .66);
-  else c = vec3(1.0, .30, .20);
-  color = vec4(m > 2 ? c : haze(c, way), 1.0);
+    c = vec3(.0, .022, .011) * (1.0 + flank);
+    float across = flank > .5 ? spot.z : spot.x;
+    if (top < .5) c += rain(vec2(across / .66, spot.y / .82), floor(look.y * 90.0) + flank * 5.0) * (1.3 - flank * .4);
+    else c += vec3(.0, .05, .022);
+    c += GREEN * line * .42;
+  } else if (m == 1) c = vec3(.0, .035, .016) + GREEN * line * .5;
+  else if (m == 2) c = mix(vec3(.42, .62, .48), vec3(.94, 1.0, .95), clamp(top + flank * .35 + max(face.z, 0.0) * .72, 0.0, 1.0)) + line * .15;
+  else if (m == 5) c = GREEN;
+  else c = vec3(.80, 1.0, .86);
+  color = vec4(m > 1 ? c : haze(c, way), 1.0);
 }`],
 
   boards: [`
 in vec3 corner; in vec2 uv; uniform mat4 view; uniform vec3 eye; out vec2 at; out vec3 way;
 void main() { at = uv; way = corner - eye; gl_Position = view * vec4(corner, 1.0); }`, `
 in vec2 at; in vec3 way; uniform sampler2D picture; out vec4 color;
-void main() { color = vec4(mix(haze(texture(picture, at).rgb, way), texture(picture, at).rgb, .75), 1.0); }`],
+void main() { vec3 c = texture(picture, at).rgb; color = vec4(mix(haze(c, way), c, .7), 1.0); }`],
 };
 
 function program(gl, [vertex, fragment]) {
   const p = gl.createProgram();
   const head = "#version 300 es\nprecision highp float;\n";
-  for (const [type, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, SKY + fragment]]) {
+  for (const [type, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, CODE + fragment]]) {
     const s = gl.createShader(type);
     gl.shaderSource(s, head + code);
     gl.compileShader(s);
@@ -141,6 +142,26 @@ function floats(blood, count) {
   const ptr = blood.blood_alloc(count * 4, 16) >>> 0;
   if (!ptr) throw new Error("Blood is out of memory");
   return { ptr, count, read: (n) => new Float32Array(blood.memory.buffer, ptr, n) };
+}
+
+// Draws the 64 glyphs of the falling code, mirrored, on an 8 by 8 sheet.
+async function glyphSheet() {
+  const glyphs = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789:=*+<>|Z";
+  const font = new FontFace("Code Glyphs", "url(fonts/dotgothic16-glyphs.woff2)");
+  await font.load().then((f) => document.fonts.add(f)).catch(() => {});
+  const sheet = document.createElement("canvas"), pen = sheet.getContext("2d");
+  sheet.width = sheet.height = 512;
+  pen.fillStyle = "#000";
+  pen.fillRect(0, 0, 512, 512);
+  pen.fillStyle = "#fff";
+  pen.font = '52px "Code Glyphs", monospace';
+  pen.textAlign = "center";
+  pen.textBaseline = "middle";
+  [...glyphs].forEach((g, i) => {
+    pen.setTransform(-1, 0, 0, 1, (i % 8) * 64 + 32, Math.floor(i / 8) * 64 + 34);
+    pen.fillText(g, 0, 0);
+  });
+  return sheet;
 }
 
 async function start() {
@@ -200,6 +221,15 @@ async function start() {
     attribute(boards.a("corner"), 3, 5, 0);
     attribute(boards.a("uv"), 2, 5, 3);
   });
+
+  const sheet = await glyphSheet();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.activeTexture(gl.TEXTURE0);
 
   const sharp = gl.getExtension("EXT_texture_filter_anisotropic");
   const pictures = stops.filter((s) => s.dataset.image).map((s) => {
@@ -265,6 +295,7 @@ async function start() {
       gl.useProgram(prog.p);
       gl.uniformMatrix4fv(prog.u("view"), false, frame.subarray(0, 16));
       gl.uniform3fv(prog.u("eye"), frame.subarray(16, 19));
+      gl.uniform1i(prog.u("glyphs"), 1);
       gl.uniform1f(prog.u("time"), time);
       gl.uniform1f(prog.u("rise"), calm ? 1 : Math.min(1, time / 2.6));
       gl.bindVertexArray(vao);
@@ -327,3 +358,25 @@ start().catch((error) => {
   root.classList.remove("live");
   console.error("Could not start the city:", error);
 });
+
+// Headings decode themselves as they arrive. Screen readers get the real text.
+function decode(heading) {
+  const text = heading.textContent, noise = "01<>/=+*#%&$";
+  heading.setAttribute("aria-label", text);
+  const begun = performance.now(), length = 350 + text.length * 35;
+  const timer = setInterval(() => {
+    const done = (performance.now() - begun) / length * text.length;
+    heading.textContent = [...text].map((c, i) => i < done || c === " " ? c : noise[Math.floor(Math.random() * noise.length)]).join("");
+    if (done >= text.length) {
+      clearInterval(timer);
+      heading.textContent = text;
+      heading.removeAttribute("aria-label");
+    }
+  }, 45);
+}
+if (!still.matches) {
+  const arrivals = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { arrivals.unobserve(e.target); decode(e.target); }
+  });
+  document.querySelectorAll("h1, .panel h3, .finale h2").forEach((h) => arrivals.observe(h));
+}

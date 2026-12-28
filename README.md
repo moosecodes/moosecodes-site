@@ -1,6 +1,6 @@
 # MooseCodes portfolio
 
-A portfolio landing page set in a small 3D city at sunset. Each project's screenshot is a rooftop
+A portfolio landing page set in a small 3D city made of falling code. Each project's screenshot is a rooftop
 billboard, and scrolling flies the camera from one to the next. It is written in
 [Blood](https://github.com/anomalyco/blood) and drawn with WebGL 2.
 
