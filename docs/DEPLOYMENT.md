@@ -130,8 +130,11 @@ On the server, `remote-deploy.sh`:
 ## Roll back
 
 GitHub → **Actions** → **Deploy** → **Run workflow**, and enter an older tag
-(for example `v0.1.3`). It's a normal deploy of that tag, with CI first. A tag that
-was deployed recently still has its image on the server, so it starts quickly.
+(for example `v0.1.3`). A tag from v0.2.2 on (with `organism/`) gets today's CI first,
+which builds its site. Older tags ship as they were released, as `git archive`
+(v0.2.0 and v0.2.1 have `site/` committed; v0.1.x build the Astro site in their own
+Dockerfile); each passed its own CI back then. A tag that was deployed recently still
+has its image on the server, so it starts quickly.
 
 From the terminal: `gh workflow run deploy.yml -f tag=v0.1.3 --repo moosecodes/moosecodes-site`.
 
