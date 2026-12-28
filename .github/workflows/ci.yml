@@ -15,8 +15,10 @@ permissions:
   contents: read
 
 env:
-  # Pull official images from the ECR Public mirror: Docker Hub rate-limits GitHub's
-  # runners. Read by the Caddy check, deploy/tests/*.test.sh and the compose build.
+  # The name prefix of the base images in CI. .github/actions/base-images loads them
+  # from the Actions cache, or pulls them from ECR Public, mirror.gcr.io or Docker Hub
+  # (whichever answers) and names them with this prefix, so the Caddy check,
+  # deploy/tests/*.test.sh and the compose build never pull from a registry.
   MOOSECODES_REGISTRY: public.ecr.aws/docker/library
 
 concurrency:
@@ -52,7 +54,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
-      - run: shellcheck deploy/deploy.sh deploy/remote-deploy.sh deploy/ci/moosecodes-ci-deploy deploy/ci/install-ci-access.sh deploy/ci/remote-install-ci.sh deploy/tests/*.sh
+      - run: shellcheck deploy/deploy.sh deploy/remote-deploy.sh deploy/ci/moosecodes-ci-deploy deploy/ci/install-ci-access.sh deploy/ci/remote-install-ci.sh deploy/tests/*.sh .github/actions/base-images/pull.sh
+      - uses: ./.github/actions/base-images
+        with:
+          images: debian:stable-slim
       - run: deploy/tests/remote-deploy.test.sh
       - run: deploy/tests/ci-deploy.test.sh
 
@@ -65,6 +70,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/base-images
+        with:
+          images: caddy:2.10.2-alpine
       - name: Validate Caddy files
         run: |
           docker run --rm -v "$PWD/deploy:/cfg:ro" "$MOOSECODES_REGISTRY/caddy:2.10.2-alpine" sh -c '
