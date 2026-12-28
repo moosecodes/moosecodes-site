@@ -1,5 +1,25 @@
 import { readFileSync } from 'node:fs';
-import type { Page } from '@playwright/test';
+import { test as base, type Page } from '@playwright/test';
+
+/**
+ * Every test gets a browser of its own, launched for it and killed after it. A
+ * design busy drawing in software WebGL (CI has no GPU) can wedge its browser, and
+ * a shared one then fails the tests after it; this way it only fails its own.
+ */
+export const test = base.extend({
+  page: async ({ playwright, browserName, launchOptions, baseURL, viewport }, use) => {
+    const browser = await playwright[browserName].launch(launchOptions);
+    // A context of its own (axe needs one), in a browser of its own.
+    const context = await browser.newContext({ baseURL, viewport });
+    const page = await context.newPage();
+    try {
+      await use(page);
+    } finally {
+      await browser.close();
+    }
+  },
+});
+export { expect } from '@playwright/test';
 
 /** The Content-Security-Policy the production container sends (from deploy/Caddyfile). */
 export function productionCsp(): string {
