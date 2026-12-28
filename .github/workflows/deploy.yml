@@ -24,34 +24,33 @@ env:
   SITE: https://moosecodes.net
 
 jobs:
-  # Releases from v0.2.2 on have organism/: CI tests the tag and builds its site,
-  # and that build ships. Older tags (rollbacks) can't go through today's CI: v0.2.0
-  # and v0.2.1 have site/ committed, and v0.1.x build the Astro site in their own
-  # Dockerfile. Each passed its own CI when it was released, so they ship as they
-  # were, as git archive.
+  # Tags have the Blood package at the top: CI tests the tag, builds dist/, and that
+  # build ships. Only rollbacks meet the older layouts, each shipped as it was
+  # released: v0.2.2 and v0.2.3 kept the package in organism/ (built here, by the
+  # version it pins), v0.2.0 and v0.2.1 have site/ committed, and v0.1.x build the
+  # Astro site in their own Dockerfile.
   layout:
     name: How the tag is built
     runs-on: ubuntu-latest
     outputs:
-      built_in_ci: ${{ steps.layout.outputs.built_in_ci }}
+      kind: ${{ steps.layout.outputs.kind }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - id: layout
         run: |
-          if [ -d organism ]; then
-            echo "built_in_ci=true" >> "$GITHUB_OUTPUT"
-            echo "$TAG has organism/: CI builds its site"
-          else
-            echo "built_in_ci=false" >> "$GITHUB_OUTPUT"
-            echo "$TAG predates organism/: it ships as it was released"
+          if [ -f package.blood ]; then kind=current
+          elif [ -d organism ]; then kind=organism
+          else kind=as-released
           fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "$TAG: $kind"
 
   ci:
     name: CI on the tagged commit
     needs: layout
-    if: needs.layout.outputs.built_in_ci == 'true'
+    if: needs.layout.outputs.kind == 'current'
     uses: ./.github/workflows/ci.yml
     with:
       ref: refs/tags/${{ inputs.tag || github.ref_name }}
@@ -59,13 +58,15 @@ jobs:
   deploy:
     name: Deploy to moosecodes.net
     needs: [layout, ci]
-    # Runs after CI passes, or without it for a tag from before organism/.
+    # After CI passes, or without it for a tag from before the current layout.
     if: >-
       always() && needs.layout.result == 'success' &&
       (needs.ci.result == 'success' ||
-       (needs.ci.result == 'skipped' && needs.layout.outputs.built_in_ci == 'false'))
+       (needs.ci.result == 'skipped' && needs.layout.outputs.kind != 'current'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      KIND: ${{ needs.layout.outputs.kind }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -82,12 +83,26 @@ jobs:
           echo "name=$TAG-$SHA" >> "$GITHUB_OUTPUT"
           echo "Deploying $TAG-$SHA"
 
-      # The site CI built from the tagged commit's organism/ (ci.yml, job organism).
-      - uses: actions/download-artifact@v8
-        if: needs.layout.outputs.built_in_ci == 'true'
+      # The site CI built from the tag (ci.yml, job blood).
+      - if: env.KIND == 'current'
+        uses: actions/download-artifact@v8
         with:
-          name: site
-          path: ${{ runner.temp }}/site
+          name: dist
+          path: ${{ runner.temp }}/dist
+
+      # v0.2.2 and v0.2.3: build organism/ with the Blood version it pins.
+      - if: env.KIND == 'organism'
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          path: release
+      - if: env.KIND == 'organism'
+        uses: ./.github/actions/blood
+        with:
+          package: release/organism
+      - if: env.KIND == 'organism'
+        name: Build organism/
+        run: (cd release/organism && ./build.sh)
 
       - name: Ship it
         env:
@@ -96,7 +111,6 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           NAME: ${{ steps.release.outputs.name }}
-          BUILT_IN_CI: ${{ needs.layout.outputs.built_in_ci }}
         run: |
           [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::Secrets missing: run deploy/ci/install-ci-access.sh once"; exit 1; }
           install -m 700 -d ~/.ssh
@@ -104,13 +118,13 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           # The key's forced command on the server accepts only a release name, plus the
           # archive on stdin, and runs that release's deploy/remote-deploy.sh. The archive
-          # is the tag's files plus the site built from them (scripts/pack-release.sh), or
-          # for a tag from before organism/, the tag's files alone.
-          if [ "$BUILT_IN_CI" = true ]; then
-            scripts/pack-release.sh "$TAG" "$RUNNER_TEMP/site"
-          else
-            git archive --format=tar.gz "$TAG"
-          fi |
+          # is the tag's files plus its build (scripts/pack-release.sh, the tag's own for
+          # organism/ tags), or for older tags, the tag's files alone.
+          case "$KIND" in
+            current) scripts/pack-release.sh "$TAG" "$RUNNER_TEMP/dist" ;;
+            organism) (cd release && scripts/pack-release.sh HEAD organism/dist) ;; # HEAD is the tag here
+            *) git archive --format=tar.gz "$TAG" ;;
+          esac |
             ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
                 -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "$NAME"
 

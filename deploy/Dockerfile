@@ -1,5 +1,5 @@
-# The moosecodes.net web image: site/, built from organism/ (the Blood source) by
-# scripts/build-site.sh in CI, served by Caddy as an unprivileged user.
+# The moosecodes.net web image: dist/, built from the Blood package by ./build.sh
+# in CI, served by Caddy as an unprivileged user.
 # Nothing is compiled here. Built from the repo root by deploy/compose.production.yaml.
 #
 # REGISTRY is where the base image comes from: Docker Hub by default (the droplet),
@@ -12,9 +12,9 @@ FROM ${REGISTRY}/caddy:2.10.2-alpine
 # the kernel refuses to exec a binary with file capabilities: remove it.
 RUN setcap -r /usr/bin/caddy
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
-COPY site /srv
+COPY dist /srv
 # A 404 page and robots.txt for a site that brings none of its own (the organism's
-# build has neither; a branch deploy of the Astro site keeps its own).
+# build has neither).
 COPY deploy/404.html deploy/robots.txt /tmp/defaults/
 RUN cp -n /tmp/defaults/* /srv/ && rm -rf /tmp/defaults
 # Last, so a new release name doesn't invalidate the cached layers above.

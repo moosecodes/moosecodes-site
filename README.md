@@ -39,7 +39,7 @@ flowchart LR
         subgraph Web["moosecodes-web container"]
             direction TB
             C["Caddy as uid 65534<br/>security headers, cache rules,<br/>/health and /version.txt"]
-            F[("site/<br/>read-only")]
+            F[("dist/<br/>read-only")]
             C --> F
         end
 
@@ -58,17 +58,17 @@ flowchart LR
 
 ## How the page works
 
-The page's source is in `organism/`: a Blood package compiled to WebAssembly, plus the HTML, CSS and JavaScript around it. CI installs a pinned, checksum-verified Blood release with Clang and `wasm-ld`, runs the package's tests, and builds the site; every release ships that build. `site/` is build output and never committed.
+The repo is a standard Blood package: `package.blood` and the `.blood` files at the top, with `web/` (the HTML, CSS and JavaScript around the WebAssembly) and `build.sh`, which builds the site into `dist/`. The deploy setup, tests and CI sit beside it. CI installs the Blood release `package.blood` pins (checksum-verified) with Clang and `wasm-ld`, runs the package's tests, and builds the site; every release ships that build. `dist/` is build output and never committed. Every design branch has this same layout (see below), so one CI and one deploy path serve them all.
 
 ```mermaid
 flowchart LR
-    subgraph Source["organism/"]
+    subgraph Source["the Blood package"]
         SRC["anatomy, organism, forms,<br/>globe, glyphs (.blood)<br/>and their tests"]
         WEB["web/: index.html,<br/>style.css, organism.js, fonts"]
     end
     SRC -->|"blood test, check, lint"| OK{{"CI"}}
     SRC -->|"blood build<br/>Clang + wasm-ld"| WASM["organism.wasm<br/>no imports"]
-    WASM & WEB -->|"scripts/build-site.sh"| SITE[("site/<br/>build output")]
+    WASM & WEB -->|"./build.sh"| SITE[("dist/<br/>build output")]
     SITE --> TESTS["browser tests under<br/>the production CSP"]
     SITE --> IMAGE["Docker image<br/>caddy:2.10.2-alpine"]
 ```
@@ -188,11 +188,9 @@ CI runs everything below on every push. The Deploy workflow runs it all again on
 
 | Check | What it proves |
 | --- | --- |
-| Blood (`blood test`, `check`, `lint` in `organism/`) | The forms stay inside their space, labels stay on screen, the camera ends where it began and never jumps, and the source checks and lints clean. Then the site is built, and every check below uses that build. |
-| The live site under the production CSP (`npm test`) | `site/` starts in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`: the module compiles, particles move, and there are zero violations and zero console errors. |
-| Reduced motion | The finished form is shown without moving, and the replay button is hidden. |
-| axe | No WCAG 2.2 A or AA violations on the page. |
-| Links | Every local file the page uses loads, every in-page link has a target, and every external link is `https`. |
+| Blood (`blood test`, `check`, `lint`) | The forms stay inside their space, labels stay on screen, the camera ends where it began and never jumps, and the source checks and lints clean. Then the site is built, and every check below uses that build. |
+| Shared checks (`tests/shared/`, every design) | `dist/` loads in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`, with and without reduced motion, with zero violations and zero console errors; axe finds no WCAG 2.2 A or AA violations; every local file and in-page link works, and every external link is `https`. |
+| Design checks (`tests/design/`, this design) | The Organism: Blood starts and moves the particles; with reduced motion the finished form shows without moving and the replay button is hidden; every project has a stop and a pulse link. |
 | Container | Builds the image, starts it with the production lockdown, then checks `/health`, `/version.txt`, the headers, the `.wasm` MIME type, cache lifetimes and the 404 page. |
 | shellcheck + harnesses | Every branch of the server deploy script and the CI wrapper, run in a throwaway container: bad names, missing edge, failed health checks, rollback, pruning, Caddy reload failures. |
 
@@ -200,17 +198,16 @@ CI runs everything below on every push. The Deploy workflow runs it all again on
 
 ## Updating the site
 
-Needs Blood 0.0.26 (the version `organism/package.blood` pins; `blood` switches to it), Clang 16+ and `wasm-ld` (see [organism/README.md](organism/README.md)).
+Needs Blood 0.0.26 (the version `package.blood` pins; `blood` switches to it), Clang 16+ and `wasm-ld`. The design itself is described in [docs/DESIGN.md](docs/DESIGN.md).
 
 ```bash
-cd organism && blood test && cd ..   # the Blood package's tests
-npm ci
-npm run build                        # organism/ -> site/
-npm test                             # site/ under the production CSP
-npm run serve                        # view it at http://localhost:8000
+blood test        # the Blood package's tests
+./build.sh        # the site, into dist/
+npm ci && npm test   # dist/ under the production CSP: shared and design checks
+npm run serve     # view it at http://localhost:8000
 ```
 
-Commit the source, push, and tag a release: CI builds and ships the site. To run the production container locally (after `npm run build`):
+Commit the source, push, and tag a release: CI builds and ships the site. To run the production container locally (after `./build.sh`):
 
 ```bash
 MOOSECODES_VERSION=v0.0.0-local docker compose -f deploy/compose.production.yaml up -d --build
@@ -220,20 +217,24 @@ curl -s http://127.0.0.1:8120/health
 ## Project layout
 
 ```text
-organism/             the site's source: the Blood package, its tests, web/ and build.sh
-scripts/
-  build-site.sh       builds organism/ into site/ (build output, not committed)
-  pack-release.sh     a release archive: the ref's files plus the built site
-tests/site/           the built site: production CSP, reduced motion, axe, links
+package.blood         the Blood package: its manifest (pins the toolchain)
+*.blood, *_tests.blood  the design's source and its Blood tests
+web/                  the HTML, CSS, JavaScript and fonts around the WebAssembly
+build.sh              builds the site into dist/ (build output, not committed)
+tests/
+  shared/             what every design passes: production CSP, axe, links
+  design/             this design's own checks
+scripts/pack-release.sh  a release archive: the ref's files plus dist/
 .github/actions/      installing Blood in CI; base images with a cache and fallbacks
 deploy/
   Dockerfile, Caddyfile, compose.production.yaml   the container
-  404.html, robots.txt                             served alongside site/
+  404.html, robots.txt                             served alongside dist/
   moosecodes.caddy                                 the edge site block
   remote-deploy.sh, deploy.sh                      server deploy and manual deploy
   ci/                                              the forced-command wrapper and its installer
   tests/                                           harnesses for the deploy scripts
-docs/DEPLOYMENT.md                                 first-time setup, rollback, operations
+docs/DESIGN.md        this design: what it draws and how
+docs/DEPLOYMENT.md    first-time setup, rollback, operations
 ```
 
 ## Design decisions
@@ -251,7 +252,7 @@ Operational details (first-time setup, rolling back, manual deploys) are in [doc
 
 ## Other designs, on their own branches
 
-The other designs the Blood project explored are branches here too, each with its history. Each is a Blood package at the top of the branch:
+The other designs the Blood project explored are branches here too, each with its history and the same layout as `main`: its own Blood package, `web/`, `docs/DESIGN.md` and `tests/design/`, with the same deploy setup, CI and shared tests.
 
 | Branch | The design |
 | --- | --- |
@@ -261,7 +262,7 @@ The other designs the Blood project explored are branches here too, each with it
 | `soundstage` | The Soundstage |
 | `blood-scaffold` | The first scaffold, before any of them |
 
-To preview one: `git switch control-room && ./build.sh && python3 -m http.server 8000 -d dist`, then `git switch main` to come back. To put one live: **Actions → Deploy a branch** with its name (it must pass the production CSP check first; `blood-scaffold` doesn't), and **Actions → Deploy** with the latest tag to go back. The tag `blood-start` marks where the Blood site replaced the Astro one.
+To preview one: `git switch control-room && ./build.sh && npm run serve`, then `git switch main` to come back. To put one live: **Actions → Deploy a branch** with its name (its CI must pass first), and **Actions → Deploy** with the latest tag to go back. The tag `blood-start` marks where the Blood site replaced the Astro one.
 
 ## The previous site: the `matrix` branch
 
@@ -273,4 +274,4 @@ npm ci            # its own dependencies (Astro); run it again after switching b
 npm run dev       # http://localhost:4321, with a theme switcher in the corner
 ```
 
-`git switch main && npm ci` comes back. Releases deploy only from `main`.
+`git switch main && npm ci` comes back. It isn't a Blood package, so it can't go live through **Deploy a branch**; rolling back to `v0.1.20` puts it live.

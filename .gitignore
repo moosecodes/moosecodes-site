@@ -1,11 +1,11 @@
+# Built by ./build.sh (CI builds it for every push and release)
+/dist/
+# Blood's local store
+.blood/
+
 node_modules/
-dist/
-.astro/
 playwright-report/
 test-results/
 .DS_Store
 .env
 .env.*
-
-# Built from organism/ by scripts/build-site.sh (in CI for every release)
-/site/
