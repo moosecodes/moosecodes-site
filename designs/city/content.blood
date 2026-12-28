@@ -1,0 +1,209 @@
+namespace moosecodes.site
+
+pub struct Figure { pub value: str, pub label: str }
+
+pub struct Project {
+    pub slug: str
+    pub name: str
+    pub kind: str
+    pub summary: str
+    pub best_fit: str
+    pub figures: Vec<Figure> = []
+    pub points: Vec<str> = []
+    pub skills: Vec<str> = []
+    pub stack: Vec<str>
+    pub live: str = ""
+    pub live_label: str = "Open the live app"
+    pub source: str
+    pub image: str = ""
+    pub image_alt: str = ""
+    pub origin: str = ""
+}
+
+pub const GITHUB: str = "https://github.com/moosecodes"
+pub const LINKEDIN: str = "https://www.linkedin.com/in/mustafaishaq"
+pub const SOURCE: str = "https://github.com/moosecodes/moosecodes-blood"
+pub const ROLE: str = "Senior software engineer · Full-stack and generative AI"
+pub const PITCH: str = "More than ten years building web systems for healthcare, SaaS and enterprise. Now I build AI products that are measured, tested and deployed."
+pub const LOOKING: str = "I’m based in Chicago and looking for a role in AI engineering or full-stack development, building LLM features that are measured and safe to ship."
+
+/// The projects with screenshots, in billboard order.
+pub fn tour() -> Vec<Project> {
+    [
+        Project {
+            slug: "compete", name: "Compete", kind: "Multi-agent AI · SaaS",
+            summary: "AI competitor analysis: a team of agents researches a company and its rivals on the live web, then writes a cited report that is fact-checked claim by claim.",
+            best_fit: "AI Engineer · multi-agent systems and LLM evaluation",
+            figures: [
+                Figure { value: "89.8%", label: "of live claims backed by their sources as first written" },
+                Figure { value: "88.3%", label: "of factual claims supported by an independent judge, on the benchmark" },
+                Figure { value: "$$0.43", label: "or so a report, in about 96 seconds" },
+            ],
+            points: ["A full product: accounts, Stripe billing, a public REST API, battlecards and daily Signals tracking."],
+            skills: [
+                "Multi-agent orchestration in LangGraph: a planner, parallel tool-using researchers, a writer and a fact-checker.",
+                "RAG over each run’s evidence with OpenAI embeddings, and a two-model fact-check of every claim against its cited passages.",
+                "Eval-driven development: a 17-case replayable benchmark, 3 runs per change with significance tests, and an independent judge on a model no fact-checker uses.",
+                "LLM cost engineering: per-role model choice and a search budget enforced in code.",
+            ],
+            stack: ["Python", "FastAPI", "LangGraph", "OpenAI", "Tavily", "Redis", "React", "TypeScript"],
+            live: "https://compete.moosecodes.net", source: "https://github.com/moosecodes/competitor-analysis",
+            image: "compete.webp",
+            image_alt: "Competitive positioning from a Compete sample report: a radar chart of NVIDIA against Broadcom on six dimensions, and every company ranked by average score.",
+        },
+        Project {
+            slug: "yesterbox", name: "Yesterbox", kind: "AI assistant · Gmail",
+            summary: "AI-assisted Gmail review that prioritizes recent mail, pulls out requests and deadlines, and drafts replies you can edit.",
+            best_fit: "Applied AI / AI Product Engineer · LLM features in a product",
+            figures: [Figure { value: "0.97", label: "macro-F1 for email triage, in offline evals" }],
+            points: [
+                "It never sends email: you deliberately save a Gmail draft.",
+                "Google sign-in, background assessment jobs, and usage and cost metrics.",
+            ],
+            skills: [
+                "LLM classification and extraction with validated structured output: priority, reply-needed, requests and deadlines.",
+                "Grounded reply drafting with quality gates for unsupported claims, and email treated as untrusted input.",
+                "Offline-first evals behind a spend cap, with prompt-injection and no-invention checks for reply drafting.",
+                "Human-in-the-loop design: the model proposes, a person decides.",
+            ],
+            stack: ["React", "TypeScript", "FastAPI", "Python", "Gmail API"],
+            live: "https://yesterbox.moosecodes.net", source: "https://github.com/moosecodes/midterm-proj-yesterbox",
+            image: "yesterbox.webp",
+            image_alt: "The Yesterbox sign-in page: “Make room for what matters”, a Continue with Google button and the promise that it never sends email.",
+            origin: "Started as Johns Hopkins coursework",
+        },
+        Project {
+            slug: "rag-chatbot", name: "RAG Chatbot", kind: "Retrieval-augmented Q&A",
+            summary: "Ask questions of your own PDF, Word, Excel and ZIP files and get streamed answers cited by document and page.",
+            best_fit: "ML / AI Engineer · retrieval, search and RAG",
+            figures: [
+                Figure { value: "100%", label: "retrieval hit@5 on a 407-page book" },
+                Figure { value: "5.0/5", label: "faithfulness on the same book" },
+            ],
+            points: [
+                "View in PDF opens the cited page with the passage highlighted.",
+                "Refuses when the documents don’t cover the question.",
+            ],
+            skills: [
+                "Hybrid retrieval: BM25 and embeddings fused by reciprocal rank fusion, compared with dense, keyword and LLM-reranked modes.",
+                "Token-aware chunking, follow-up condensing, multi-part question splitting and a relevance threshold for refusals.",
+                "IR and LLM evaluation: hit@k, MRR, precision, recall and nDCG, an LLM judge on a stronger model, and an adversarial set.",
+                "An offline retrieval regression test in CI, replayed from recorded embeddings.",
+            ],
+            stack: ["React", "FastAPI", "Python", "Google sign-in"],
+            live: "https://rag-chatbot.moosecodes.net", source: "https://github.com/moosecodes/rag-qa-chatbot",
+            image: "rag-chatbot.webp",
+            image_alt: "The RAG Chatbot demo: a question about comparing two classifiers, a cited answer, and the sources panel with relevance scores.",
+            origin: "Started as Johns Hopkins coursework",
+        },
+        Project {
+            slug: "talent-match", name: "Talent Match", kind: "AI resume screening",
+            summary: "Pulls the real requirements out of a job description, then scores each resume 0–100 and ranks the candidates.",
+            best_fit: "Applied LLM Engineer · structured extraction and model evaluation",
+            figures: [Figure { value: "20 of 21", label: "clear-cut cases agree with hand labels" }],
+            points: ["Strong matches, gaps, red flags and a recommendation for every candidate, with CSV export."],
+            skills: [
+                "Structured extraction and scoring with Pydantic schemas and LangChain structured output, with targeted retries.",
+                "Model evaluation and selection: consistency, hard-requirement and hand-label checks across several models.",
+                "Evidence-based prompting, plus code that checks generated resumes against their sources.",
+                "Responsible-AI awareness: documented bias and prompt-injection risks and hiring regulations.",
+            ],
+            stack: ["Python", "FastAPI", "React", "OpenAI"],
+            live: "https://talent.moosecodes.net", source: "https://github.com/moosecodes/talent-match",
+            image: "talent-match.webp",
+            image_alt: "Talent Match demo results: 200 candidates screened for a Senior/Staff AI Engineer role, with the top three candidates’ scores.",
+            origin: "Started as Johns Hopkins coursework",
+        },
+        Project {
+            slug: "shortlinks", name: "Shortlinks", kind: "Full-stack SaaS · URL shortener",
+            summary: "A URL shortener with custom codes, UTM parameters, QR codes and click analytics: daily charts, unique visitors and a world map.",
+            best_fit: "Full-stack Engineer · Laravel and Vue products",
+            figures: [Figure { value: "75", label: "feature tests on MySQL" }],
+            points: [
+                "Only verified accounts create links, other users’ links return 404, and the redirect keeps working even if analytics fail.",
+                "Visitor locations come from a local GeoLite2 database, so IPs never leave the server.",
+            ],
+            stack: ["Laravel", "PHP", "Vue 3", "Inertia.js", "MySQL", "Docker"],
+            live: "https://shortlinks.moosecodes.net", source: "https://github.com/moosecodes/shortlink-generator",
+            image: "shortlinks.webp",
+            image_alt: "Shortlinks analytics for a demo link: total clicks, unique visitors, QR scans and a 90-day clicks-over-time chart.",
+        },
+        Project {
+            slug: "cipher-news", name: "Cipher News", kind: "News aggregator",
+            summary: "Top headlines from several news APIs in one editorial-style front page, with trending stories, search and local weather.",
+            best_fit: "Full-stack Engineer · API integration and delivery",
+            points: [
+                "Merges NewsAPI and NewsData.io feeds into one deduplicated store, and ranks trending stories by readers’ likes.",
+                "Rate-limited article actions, and tag-triggered deploys with a health check and automatic rollback.",
+            ],
+            stack: ["Laravel", "PHP", "Vue 3", "Inertia.js", "Pinia", "Tailwind CSS"],
+            live: "https://news.moosecodes.net", source: "https://github.com/moosecodes/news-app",
+            image: "cipher-news.webp",
+            image_alt: "The Cipher News front page: a lead story with a large photo, a trending list ranked 1 to 3, and temperatures for three cities.",
+        },
+        Project {
+            slug: "tiktok-hangman", name: "TikTok LIVE Hangman", kind: "Live-stream game",
+            summary: "Hangman played by a TikTok LIVE audience: viewers guess letters in chat, and the game runs as a 16:9 overlay in LIVE Studio.",
+            best_fit: "Full-stack Engineer · real-time apps",
+            points: [
+                "A Node server reads live chat and keeps the overlay and a separate control panel in sync over WebSockets.",
+                "Per-viewer cooldowns, typo-tolerant solves, and per-stream and all-time scoreboards.",
+            ],
+            skills: [
+                "A local LLM co-host on Ollama: short commentary after big moments and three graded hints per round.",
+                "Output guardrails: the model never sees the answer mid-round, and any line containing an answer word is discarded.",
+                "Graceful degradation: if the model is slow, missing or fails, the game carries on without it.",
+            ],
+            stack: ["Node.js", "WebSockets", "Ollama", "Tavily", "node:test"],
+            source: "https://github.com/moosecodes/tiktok-hangman",
+            image: "hangman.webp",
+            image_alt: "The Hangman stream overlay mid-round: the idiom PIECE OF CAKE partly revealed, the hangman drawing, lives left, the latest guesses and a scoreboard.",
+        },
+    ]
+}
+
+/// The projects without screenshots.
+pub fn tools() -> Vec<Project> {
+    [
+        Project {
+            slug: "secure-password-manager", name: "Secure Password Manager", kind: "Python · CLI and web",
+            summary: "A Python password manager with a master-password vault, encrypted with Argon2id and AES-GCM.",
+            best_fit: "Backend / Security Engineer · Python and cryptography",
+            points: [
+                "Argon2id key derivation and AES-GCM 256-bit encryption, with a per-vault salt and nonce.",
+                "CLI and Flask interfaces, a password generator, rotation with history, atomic saves and a pytest suite.",
+            ],
+            stack: ["Python", "Flask", "Argon2id", "AES-GCM", "pytest"],
+            source: "https://github.com/moosecodes/secure-passwords-manager",
+        },
+        Project {
+            slug: "tiktok-live-liker", name: "TikTok LIVE Auto Liker", kind: "Browser extension",
+            summary: "A Chrome and Brave extension that runs configurable batches of likes on TikTok Live.",
+            best_fit: "Frontend Engineer · browser extensions",
+            points: [
+                "Count, timed and daily-goal modes with randomized pacing, per-creator caps, and statistics with charts.",
+                "Runs only on TikTok Live pages, with no server and no credentials.",
+            ],
+            stack: ["JavaScript", "Manifest V3", "Chrome", "Brave"],
+            live: "https://chromewebstore.google.com/detail/tiktok-auto-liker/komoaajjeiaimmcmfbofpfdckiimmgag",
+            live_label: "Chrome Web Store",
+            source: "https://github.com/moosecodes/tt-liker",
+        },
+    ]
+}
+
+pub fn bio() -> Vec<str> {
+    [
+        "I’m a senior software engineer with more than ten years on high-volume web teams, much of it in healthcare and other regulated environments. At ADP I was a core contributor to StandOut, designing its APIs end to end and building the component library for the whole app. At the American Medical Association I designed, built and deployed the Plexus and Cortex platforms on my own, used by physicians nationally and internationally, and received the Above and Beyond Award. At Amadeus Hospitality I was lead front-end developer on a 30-person team across three offices, owning sites for Four Seasons, Hilton and The Cosmopolitan.",
+        "Since 2021 I’ve worked as an independent consultant. On contract at Tebra I built Vue micro-frontends for a Laravel platform that serves hundreds of medical practices, and at RexMD I led a two-person team building a questionnaire builder. I also earned two Johns Hopkins certificates, in Applied Generative AI and Generative AI for Practitioners. Several of the projects above began as that coursework, and I rebuilt them into deployed, tested products. I’m now studying for CompTIA Security+.",
+        "I came to software from science, with a biology degree from DePaul, a co-authored paper in the Journal of Macromolecular Science and two years as a research specialist in a University of Chicago neuroscience lab. I still treat AI work as an experiment: build it, measure it, report what I found.",
+    ]
+}
+
+pub fn approach() -> Vec<Figure> {
+    [
+        Figure { value: "Measured", label: "The AI projects ship with evaluations and publish what they found: retrieval hit rates, claim support, agreement with hand labels." },
+        Figure { value: "Careful with users", label: "Years of healthcare and enterprise work show in the AI projects: Yesterbox never sends email, the RAG chatbot refuses when the documents don’t cover a question, and Compete fact-checks every claim against its source." },
+        Figure { value: "End to end", label: "From database and API design to the interface and the server: the live apps run in locked-down Docker containers on one DigitalOcean droplet, behind a shared Caddy edge with automatic HTTPS." },
+    ]
+}
