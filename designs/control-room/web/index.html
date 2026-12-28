@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MooseCodes: senior software engineer, full-stack and generative AI</title>
+  <meta name="description" content="Mustafa Ishaq is a senior software engineer in Chicago who builds AI products that are measured, tested and deployed.">
+  <meta name="theme-color" content="#1b2421">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/barlow-condensed.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="console.js"></script>
+</head>
+<body>
+  <main id="console">
+    <canvas id="panel" aria-hidden="true"></canvas>
+
+    <section class="left">
+      <div class="name" data-part="plate">
+        <h1>MooseCodes</h1>
+        <p>Senior software engineer. I build AI products that are measured, tested and deployed.</p>
+      </div>
+      <div class="card" data-part="paper">
+        <div id="memos" aria-live="polite">
+          <article id="compete" data-reading=".898" data-value="89.8%" data-label="of live claims were backed by their sources as first written" data-picture="Agents fan out from a planner and carry evidence back to one report.">
+            <h2>Compete</h2>
+            <p class="kind">Multi-agent AI, SaaS</p>
+            <p>A team of AI agents researches a company and its rivals on the live web, then writes a cited report that is fact-checked claim by claim.</p>
+            <p class="links"><a href="https://compete.moosecodes.net">Open the live app</a> <a href="https://github.com/moosecodes/competitor-analysis">Read the source</a></p>
+          </article>
+          <article id="yesterbox" data-reading=".97" data-value="0.97" data-label="macro-F1 for email triage, in offline evals" data-picture="Tumbling envelopes settle into four ordered rows." hidden>
+            <h2>Yesterbox</h2>
+            <p class="kind">AI assistant for Gmail</p>
+            <p>Prioritizes recent mail, pulls out requests and deadlines, and drafts replies you can edit. It never sends email.</p>
+            <p class="links"><a href="https://yesterbox.moosecodes.net">Open the live app</a> <a href="https://github.com/moosecodes/midterm-proj-yesterbox">Read the source</a></p>
+          </article>
+          <article id="rag-chatbot" data-reading="1" data-value="100%" data-label="retrieval hit@5 on a 407-page book" data-picture="A question sweeps across pages and lights the lines that answer it." hidden>
+            <h2>RAG Chatbot</h2>
+            <p class="kind">Answers from your documents</p>
+            <p>Ask questions of your own PDF, Word, Excel and ZIP files, and get streamed answers cited by document and page.</p>
+            <p class="links"><a href="https://rag-chatbot.moosecodes.net">Open the live app</a> <a href="https://github.com/moosecodes/rag-qa-chatbot">Read the source</a></p>
+          </article>
+          <article id="talent-match" data-reading=".952" data-value="20 of 21" data-label="clear-cut cases agree with hand labels" data-picture="Two hundred scattered points sort themselves into a ranked curve." hidden>
+            <h2>Talent Match</h2>
+            <p class="kind">AI resume screening</p>
+            <p>Pulls the real requirements out of a job description, then scores each resume from 0 to 100 and ranks the candidates.</p>
+            <p class="links"><a href="https://talent.moosecodes.net">Open the live app</a> <a href="https://github.com/moosecodes/talent-match">Read the source</a></p>
+          </article>
+          <article id="shortlinks" data-reading=".75" data-value="75" data-label="feature tests on MySQL" data-picture="Arcs of light hop between places on a turning globe." hidden>
+            <h2>Shortlinks</h2>
+            <p class="kind">URL shortener</p>
+            <p>Custom codes, QR codes and click analytics, with a world map. Visitors’ IP addresses never leave the server.</p>
+            <p class="links"><a href="https://shortlinks.moosecodes.net">Open the live app</a> <a href="https://github.com/moosecodes/shortlink-generator">Read the source</a></p>
+          </article>
+          <article id="cipher-news" data-reading="-1" data-value="No figure" data-label="is published for this project" data-picture="Front pages roll through a printing press." hidden>
+            <h2>Cipher News</h2>
+            <p class="kind">News aggregator</p>
+            <p>Top headlines from several news APIs on one front page, with trending stories, search and local weather.</p>
+            <p class="links"><a href="https://news.moosecodes.net">Open the live app</a> <a href="https://github.com/moosecodes/news-app">Read the source</a></p>
+          </article>
+          <article id="tiktok-hangman" data-reading="-1" data-value="No figure" data-label="is published for this project" data-picture="Letters appear one by one until the phrase is solved." hidden>
+            <h2>LIVE Hangman</h2>
+            <p class="kind">Live-stream game</p>
+            <p>A TikTok LIVE audience plays Hangman by guessing letters in chat, while a local AI co-host comments and gives hints.</p>
+            <p class="links"><a href="https://github.com/moosecodes/tiktok-hangman">Read the source</a></p>
+          </article>
+        </div>
+      </div>
+      <nav class="keys" aria-label="Profiles">
+        <a class="call" data-part="key" data-tone="1" href="https://www.linkedin.com/in/mustafaishaq">Get in touch on LinkedIn</a>
+        <a data-part="key" href="https://github.com/moosecodes">GitHub</a>
+      </nav>
+    </section>
+
+    <section class="middle">
+      <div class="tube" id="tube" data-part="tube" role="img"></div>
+      <p class="engraved" id="trace"></p>
+    </section>
+
+    <section class="right">
+      <div class="reading">
+        <div class="meter" data-part="meter" aria-hidden="true"><span>0</span><span>50</span><span>100</span></div>
+        <p><strong id="value"></strong> <span id="label"></span></p>
+      </div>
+      <div class="selector">
+        <div class="knob" id="selector" data-part="selector" title="Next project"></div>
+        <ol aria-label="Projects">
+            <li><button type="button" data-channel="0" aria-pressed="true"><i data-part="lamp"></i>Compete</button></li>
+            <li><button type="button" data-channel="1" aria-pressed="false"><i data-part="lamp"></i>Yesterbox</button></li>
+            <li><button type="button" data-channel="2" aria-pressed="false"><i data-part="lamp"></i>RAG Chatbot</button></li>
+            <li><button type="button" data-channel="3" aria-pressed="false"><i data-part="lamp"></i>Talent Match</button></li>
+            <li><button type="button" data-channel="4" aria-pressed="false"><i data-part="lamp"></i>Shortlinks</button></li>
+            <li><button type="button" data-channel="5" aria-pressed="false"><i data-part="lamp"></i>Cipher News</button></li>
+            <li><button type="button" data-channel="6" aria-pressed="false"><i data-part="lamp"></i>LIVE Hangman</button></li>
+        </ol>
+      </div>
+      <div class="controls">
+        <label class="drive"><span class="engraved">Drive</span><span class="dial" data-part="drive"><input id="drive" type="range" min="0" max="100" value="45"></span></label>
+        <div class="switch"><span class="engraved" id="power-name">Power</span><button id="power" type="button" role="switch" aria-checked="true" aria-labelledby="power-name" data-part="toggle"></button></div>
+        <div class="switch"><span class="engraved" id="tour-name">Tour</span><button id="tour" type="button" role="switch" aria-checked="false" aria-labelledby="tour-name" data-part="toggle"></button></div>
+        <div class="switch"><span class="engraved" id="sound-name">Sound</span><button id="sound" type="button" role="switch" aria-checked="false" aria-labelledby="sound-name" data-part="toggle"></button></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
