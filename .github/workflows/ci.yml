@@ -1,8 +1,9 @@
 name: CI
 
 on:
+  # Every branch: main and each design branch run the same checks on every push.
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
   workflow_call: # deploy.yml runs this on the tagged commit before deploying it
     inputs:
