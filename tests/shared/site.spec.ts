@@ -12,12 +12,18 @@ for (const motion of ['no-preference', 'reduce'] as const) {
   test(`loads under the production policy with no violations or errors (motion: ${motion})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: motion });
     const problems = await openWithProductionCsp(page);
-    // Give WebAssembly and WebGL time to start, and anything slower to fail.
+    // Give WebAssembly and WebGL time to start, and anything slower to fail. Only
+    // listen: a design busy drawing on CI's software renderer can be slow to answer.
     await page.waitForTimeout(5000);
-    expect(await page.title()).not.toBe('');
     expect(problems).toEqual([]);
   });
 }
+
+test('the page has a title and a language', async ({ request }) => {
+  const html = await (await request.get('/')).text();
+  expect(html).toMatch(/<title>[^<]+<\/title>/);
+  expect(html).toMatch(/<html[^>]* lang="[^"]+"/);
+});
 
 test('no axe violations (WCAG 2.2 A/AA)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
