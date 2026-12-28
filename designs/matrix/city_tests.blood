@@ -1,0 +1,76 @@
+namespace moosecodes.matrix
+
+/// Where a world point lands on screen, from -1 to 1 each way.
+priv fn project(s: Shot, aspect: f32, p: V3) -> (f32, f32) {
+    let m = s.matrix(aspect)
+    let w = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15]
+    let x = m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12]
+    let y = m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13]
+    (x / w, y / w)
+}
+
+priv fn inside(b: Block, p: V3, margin: f32) -> bool {
+    std.f32.abs(p.x - b.at.x) < b.size.x / 2.0 + margin
+        && std.f32.abs(p.z - b.at.z) < b.size.z / 2.0 + margin
+        && p.y > b.at.y - margin && p.y < b.at.y + b.size.y + margin
+}
+
+test "every billboard fits beside or above its text" {
+    for screen in sample_screens() {
+        for i in 0..BOARD_COUNT {
+            let shot = stop_shot(i + 1, screen)
+            for corner in 0..4 {
+                let u: f32 = if corner % 2 == 0 { -1.0 } else { 1.0 }
+                let v: f32 = if corner < 2 { -1.0 } else { 1.0 }
+                let (x, y) = project(shot, screen.aspect, board(i).point(u, v))
+                assert x > -1.0 && x < 1.0 && y > -1.0 && y < 0.95
+                if screen.narrow { assert y > 0.0 } else if i % 2 == 0 { assert x > -0.2 } else { assert x < 0.2 }
+            }
+        }
+    }
+}
+
+test "no building hides a billboard" {
+    let all = blocks()
+    for screen in sample_screens() {
+        for i in 0..BOARD_COUNT {
+            let eye = stop_shot(i + 1, screen).eye
+            for corner in 0..9 {
+                let p = board(i).point((corner % 3).to_f32() - 1.0, (corner / 3).to_f32() - 1.0)
+                for step in 1..40 {
+                    let q = p.toward(eye, step.to_f32() / 40.0)
+                    for b in all { assert !inside(b, q, 0.0) }
+                }
+            }
+        }
+    }
+}
+
+test "the camera never flies into a building" {
+    let all = blocks()
+    for screen in sample_screens() {
+        for step in 0..321 {
+            let eye = flight(step.to_f32() / 40.0, screen).eye
+            for b in all { assert !inside(b, eye, 0.7) }
+        }
+    }
+}
+
+test "the flight reaches every stop" {
+    let screen = Screen { aspect: 1.6 }
+    for i in 0..STOPS {
+        let gap = flight(i.to_f32(), screen).eye.sub(stop_shot(i, screen).eye)
+        assert gap.dot(gap) < 0.001
+    }
+}
+
+test "the page's buffers are large enough" {
+    let city = Vec.filled<f32>(65536, 0.0)
+    assert root(mut city) > 1500
+    let boards = Vec.filled<f32>(84, 0.0)
+    assert write_boards(mut boards) == 7
+    let frame = Vec.filled<f32>(4096, 0.0)
+    assert write_frame(mut frame, 2.5, 12.0, 1.6, 0, 0.0, 0.0) == 260
+    let small = Vec.filled<f32>(8, 0.0)
+    assert root(mut small) == 0
+}

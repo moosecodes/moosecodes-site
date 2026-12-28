@@ -1,0 +1,7 @@
+Package {
+    name: "moosecodes-matrix"
+    version: "0.2.0"
+    entry: "moosecodes.matrix.root"
+    caps: [.Stdio]
+    ffi: Ffi { symbols: ["city_*"] }
+}

@@ -1,0 +1,272 @@
+namespace moosecodes.matrix
+
+const COLS: u64 = 44
+const ROWS: u64 = 38
+const PITCH: f32 = 8.0
+/// The row nearest the opening view. The lake starts past the far one.
+const NEAR_EDGE: f32 = 104.0
+const OPEN_SKY: f32 = 999.0
+
+/// What a box is made of. `web/city.js` picks its colors.
+const TOWER: f32 = 0.0
+const TRIM: f32 = 1.0
+const STATUE: f32 = 2.0
+const LAMP: f32 = 3.0
+const HEADLIGHT: f32 = 4.0
+const TAILLIGHT: f32 = 5.0
+
+/// Numbers per box: base center, size, material and a random seed.
+pub const STRIDE: u64 = 8
+const CARS: u64 = 260
+const FRAME_HEADER: u64 = 20
+
+/// A box standing on `at`.
+@derive(Copy)
+pub struct Block { pub at: V3, pub size: V3, pub material: f32, pub seed: f32 = 0.0 }
+
+priv fn column_x(col: u64) -> f32 { (col.to_f32() - COLS.to_f32() / 2.0 + 0.5) * PITCH }
+priv fn row_z(row: u64) -> f32 { NEAR_EDGE - row.to_f32() * PITCH }
+
+/// Limits the buildings around a point so that they stay below `top`.
+priv fn keep_clear(mut limits: Vec<f32>, p: V3, top: f32) {
+    let c = std.f32.floor(p.x / PITCH + COLS.to_f32() / 2.0)
+    let r = std.f32.floor((NEAR_EDGE - p.z) / PITCH + 0.5)
+    for dr in 0..3 {
+        for dc in 0..3 {
+            let col = c + dc.to_f32() - 1.0
+            let row = r + dr.to_f32() - 1.0
+            if col >= 0.0 && row >= 0.0 && col < COLS.to_f32() && row < ROWS.to_f32() {
+                let k = row.to_u64() * COLS + col.to_u64()
+                limits[k] = least(limits[k], most(2.0, top))
+            }
+        }
+    }
+}
+
+pub fn sample_screens() -> [Screen; 7] {
+    [
+        Screen { aspect: 1.15 }, Screen { aspect: 1.6 }, Screen { aspect: 1.78 }, Screen { aspect: 2.4 },
+        Screen { aspect: 0.46, narrow: true }, Screen { aspect: 0.75, narrow: true },
+        Screen { aspect: 1.05, narrow: true },
+    ]
+}
+
+/// How tall each block may be without hiding a billboard or touching the camera.
+priv fn height_limits() -> Vec<f32> {
+    let limits = Vec.filled<f32>(COLS * ROWS, OPEN_SKY)
+    for screen in sample_screens() {
+        for step in 0..401 {
+            let eye = flight(step.to_f32() / 50.0, screen).eye
+            keep_clear(mut limits, eye, eye.y - 6.0)
+        }
+        for i in 0..BOARD_COUNT {
+            let b = board(i)
+            let eye = stop_shot(i + 1, screen).eye
+            for u in 0..5 {
+                let edge = b.point(u.to_f32() / 2.0 - 1.0, -1.0)
+                for step in 0..41 {
+                    let p = edge.toward(eye, step.to_f32() / 40.0)
+                    keep_clear(mut limits, p, p.y - 3.0)
+                }
+            }
+        }
+        let eye = stop_shot(0, screen).eye
+        for step in 0..41 {
+            let p = MOOSE.toward(eye, step.to_f32() / 40.0)
+            keep_clear(mut limits, p, p.y - 5.0)
+        }
+    }
+    // Keep the skyline below the opening text, and the lake in view at the end.
+    let opening = stop_shot(0, Screen { aspect: 1.6 }).eye
+    for row in 0..ROWS {
+        for col in 0..COLS {
+            let k = row * COLS + col
+            let away = opening.z - row_z(row)
+            if column_x(col) < away * 0.12 { limits[k] = least(limits[k], opening.y - 3.0 + away * 0.03) }
+            if row_z(row) < -156.0 { limits[k] = least(limits[k], 17.0) }
+        }
+    }
+    limits
+}
+
+priv fn add_tower(mut out: Vec<Block>, at: V3, height: f32, col: u64, row: u64) {
+    let seed = noise(col, row, 7)
+    let width = 5.0 + noise(col, row, 2) * 1.4
+    let depth = 5.0 + noise(col, row, 3) * 1.4
+    if height < 15.0 {
+        out.push(Block { at, size: v3(width, height, depth), material: TOWER, seed })
+        if noise(col, row, 4) > 0.55 {
+            let roof = at.add(v3(noise(col, row, 5) * 2.0 - 1.0, height, 0.8))
+            out.push(Block { at: roof, size: v3(1.6, 1.2, 1.4), material: TRIM })
+        }
+        return
+    }
+    let base = height * (0.5 + noise(col, row, 6) * 0.25)
+    out.push(Block { at, size: v3(width, base, depth), material: TOWER, seed })
+    out.push(Block {
+        at: at.add(v3(0.0, base, 0.0)), size: v3(width * 0.72, height - base, depth * 0.72), material: TOWER, seed,
+    })
+    if height > 26.0 {
+        let roof = at.add(v3(0.0, height, 0.0))
+        out.push(Block { at: roof.add(v3(-0.9, 0.0, 0.0)), size: v3(0.22, height * 0.22, 0.22), material: TRIM })
+        out.push(Block { at: roof.add(v3(0.9, 0.0, 0.0)), size: v3(0.22, height * 0.16, 0.22), material: TRIM })
+    }
+}
+
+priv fn add_board(mut out: Vec<Block>, b: Board) {
+    let along = b.right()
+    let across = b.facing()
+    let size = box_size(b, BOARD_WIDTH + 0.8, b.height + 0.8, 0.7)
+    let bottom = b.at.y - b.height / 2.0 - 0.4
+    out.push(Block { at: v3(b.at.x, bottom, b.at.z), size, material: TRIM })
+    for i in 0..4 {
+        let x = (i.to_f32() - 1.5) * 4.6
+        let foot = v3(b.at.x, 0.0, b.at.z).add(along.scale(x)).add(across.scale(-0.8))
+        out.push(Block { at: foot, size: v3(0.5, b.at.y, 0.5), material: TRIM })
+        let lamp = v3(b.at.x, bottom - 0.5, b.at.z).add(along.scale(x)).add(across.scale(1.5))
+        out.push(Block { at: lamp, size: box_size(b, 1.5, 0.3, 0.5), material: LAMP })
+    }
+    out.push(Block {
+        at: v3(b.at.x, bottom - 0.9, b.at.z).add(across.scale(0.9)),
+        size: box_size(b, BOARD_WIDTH + 1.6, 0.3, 2.2), material: TRIM,
+    })
+}
+
+/// The size of a box that is `wide` along the board and `deep` across it.
+priv fn box_size(b: Board, wide: f32, high: f32, deep: f32) -> V3 {
+    if b.turn == 0 { v3(wide, high, deep) } else { v3(deep, high, wide) }
+}
+
+priv fn part(at: V3, size: V3) -> Block { Block { at: MOOSE.add(at), size, material: STATUE } }
+
+priv fn add_moose(mut out: Vec<Block>) {
+    out.push(Block { at: v3(MOOSE.x, 0.0, MOOSE.z), size: v3(17.0, MOOSE.y - 1.2, 10.0), material: TOWER, seed: 0.31 })
+    out.push(Block { at: v3(MOOSE.x, MOOSE.y - 1.2, MOOSE.z), size: v3(18.0, 1.2, 11.0), material: TRIM })
+    // Body, shoulder, neck, head, muzzle, bell and tail.
+    out.push(part(v3(0.8, 5.0, 0.0), v3(8.6, 4.2, 3.6)))
+    out.push(part(v3(-1.9, 8.6, 0.0), v3(3.6, 1.5, 3.0)))
+    out.push(part(v3(-4.2, 7.0, 0.0), v3(2.6, 3.8, 2.4)))
+    out.push(part(v3(-6.2, 9.0, 0.0), v3(3.2, 2.4, 2.1)))
+    out.push(part(v3(-8.5, 8.4, 0.0), v3(2.4, 2.1, 1.8)))
+    out.push(part(v3(-5.4, 7.4, 0.0), v3(0.6, 1.8, 0.6)))
+    out.push(part(v3(5.3, 7.4, 0.0), v3(0.5, 1.5, 0.8)))
+    for i in 0..2 {
+        let side: f32 = if i == 0 { -1.0 } else { 1.0 }
+        out.push(part(v3(-2.6, 0.0, 1.1 * side), v3(1.0, 5.2, 1.0)))
+        out.push(part(v3(4.2, 0.0, 1.1 * side), v3(1.0, 5.2, 1.0)))
+        out.push(part(v3(-5.0, 11.2, 1.4 * side), v3(0.5, 0.9, 0.9)))
+        // Antlers: a stem, a broad palm and four points.
+        out.push(part(v3(-5.8, 11.3, 1.5 * side), v3(0.6, 1.2, 1.8)))
+        out.push(part(v3(-5.8, 12.3, 3.6 * side), v3(3.4, 0.8, 3.2)))
+        for j in 0..4 {
+            let x = j.to_f32() * 1.1 - 7.4
+            let high: f32 = if j % 3 == 0 { 1.5 } else { 2.3 }
+            out.push(part(v3(x, 12.9, 4.8 * side), v3(0.55, high, 0.6)))
+        }
+        out.push(part(v3(-7.3, 12.9, 2.6 * side), v3(0.55, 1.4, 0.6)))
+        out.push(Block { at: MOOSE.add(v3(-6.9, 10.4, 1.06 * side)), size: v3(0.4, 0.4, 0.1), material: TRIM })
+    }
+}
+
+/// Every box that does not move.
+pub fn blocks() -> Vec<Block> {
+    let limits = height_limits()
+    let out: Vec<Block> = []
+    for row in 0..ROWS {
+        for col in 0..COLS {
+            let at = v3(column_x(col), 0.0, row_z(row))
+            let near_moose = std.f32.abs(at.x - MOOSE.x) < 13.0 && std.f32.abs(at.z - MOOSE.z) < 10.0
+            if near_moose { continue }
+            let r = noise(col, row, 1)
+            // Downtown is a ridge of taller towers through the middle.
+            let core = clamp01(1.0 - std.f32.abs(at.x) / 110.0)
+            let wish = 4.0 + r * 7.0 + r * r * r * 34.0 * core
+            add_tower(mut out, at, least(wish, limits[row * COLS + col]), col, row)
+        }
+    }
+    for i in 0..BOARD_COUNT { add_board(mut out, board(i)) }
+    add_moose(mut out)
+    out
+}
+
+/// Where car `i` is after `time` seconds.
+priv fn car(i: u64, time: f32) -> Block {
+    let lane: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+    let pace = 5.0 + noise(i, 1, 21) * 7.0
+    let length: f32 = 296.0
+    let travel = noise(i, 2, 21) * length + time * pace
+    let along = travel - std.f32.floor(travel / length) * length
+    let material = if lane > 0.0 { HEADLIGHT } else { TAILLIGHT }
+    if i % 5 < 3 {
+        let street = std.f32.floor(noise(i, 3, 21) * 26.0) - 13.0
+        let z = if lane > 0.0 { along - 188.0 } else { 108.0 - along }
+        Block { at: v3(street * PITCH + lane * 0.6, 0.1, z), size: v3(0.5, 0.35, 1.3), material }
+    } else {
+        let street = std.f32.floor(noise(i, 3, 21) * 36.0)
+        let x = if lane > 0.0 { along - 148.0 } else { 148.0 - along }
+        Block { at: v3(x, 0.1, NEAR_EDGE - (street + 0.5) * PITCH + lane * 0.6), size: v3(1.3, 0.35, 0.5), material }
+    }
+}
+
+priv fn write_block(mut out: [f32], i: u64, b: Block) {
+    let k = i * STRIDE
+    out[k] = b.at.x
+    out[k + 1] = b.at.y
+    out[k + 2] = b.at.z
+    out[k + 3] = b.size.x
+    out[k + 4] = b.size.y
+    out[k + 5] = b.size.z
+    out[k + 6] = b.material
+    out[k + 7] = b.seed
+}
+
+/// Writes the city's boxes and returns how many there are, or 0 if they do not fit.
+@export("city_blocks")
+pub fn root(mut out: [f32]) -> u32 {
+    let all = blocks()
+    if all.len() * STRIDE > out.len() { return 0 }
+    for i in 0..all.len() { write_block(mut out, i, all[i]) }
+    all.len().to_u32()
+}
+
+/// Writes each billboard's corners (bottom left, bottom right, top left, top
+/// right) and returns how many billboards there are, or 0 if they do not fit.
+@export("city_boards")
+pub fn write_boards(mut out: [f32]) -> u32 {
+    if out.len() < BOARD_COUNT * 12 { return 0 }
+    for i in 0..BOARD_COUNT {
+        for corner in 0..4 {
+            let u: f32 = if corner % 2 == 0 { -1.0 } else { 1.0 }
+            let v: f32 = if corner < 2 { -1.0 } else { 1.0 }
+            let p = board(i).point(u, v)
+            let k = i * 12 + corner * 3
+            out[k] = p.x
+            out[k + 1] = p.y
+            out[k + 2] = p.z
+        }
+    }
+    BOARD_COUNT.to_u32()
+}
+
+/// Writes one frame: the camera matrix (16 numbers), the camera's position (3),
+/// a spare, then the cars. `lean_x` and `lean_y` follow the pointer, from -1 to 1.
+/// Returns the number of cars, or 0 if they do not fit.
+@export("city_frame")
+pub fn write_frame(
+    mut out: [f32], at: f32, time: f32, aspect: f32, narrow: u32, lean_x: f32, lean_y: f32,
+) -> u32 {
+    if out.len() < FRAME_HEADER + CARS * STRIDE { return 0 }
+    let shot = flight(at, Screen { aspect: most(0.2, aspect), narrow: narrow != 0 })
+    let side = v3(0.0, 1.0, 0.0).cross(shot.eye.sub(shot.target)).unit()
+    shot.eye = shot.eye.add(side.scale(clamp_lean(lean_x) * 1.6)).add(v3(0.0, clamp_lean(lean_y) * 0.9, 0.0))
+    let m = shot.matrix(most(0.2, aspect))
+    for i in 0..16 { out[i] = m[i] }
+    out[16] = shot.eye.x
+    out[17] = shot.eye.y
+    out[18] = shot.eye.z
+    out[19] = 0.0
+    for i in 0..CARS { write_block(mut out[FRAME_HEADER..], i, car(i, time)) }
+    CARS.to_u32()
+}
+
+priv fn clamp_lean(x: f32) -> f32 { most(-1.0, least(1.0, x)) }

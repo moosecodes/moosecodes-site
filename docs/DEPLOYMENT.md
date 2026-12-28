@@ -1,7 +1,8 @@
 # Deploying moosecodes.net
 
-The site is `dist/`, built from the Blood package at the top of the repo (Blood compiled
-to WebAssembly, `./build.sh`) by CI for every release, served by one small, locked-down Caddy container
+The site is `dist/`: every design in the Blood workspace (`designs/`), each compiled to
+WebAssembly and assembled by `./build.sh` into one site (the scaffold at `/`, each other
+design at `/<design>/`), built by CI for every release, served by one small, locked-down Caddy container
 on the `yesterbox-prod-01` droplet. It deploys the same way as the other apps:
 **push a `vX.Y.Z` tag and GitHub Actions does the rest.**
 
@@ -158,8 +159,10 @@ GitHub → **Actions** → **Deploy a branch** → **Run workflow**, and enter a
 (for example `control-room`). From the terminal:
 `gh workflow run deploy-branch.yml -f branch=control-room --repo moosecodes/moosecodes-site`.
 
-Every design branch has `main`'s layout: the Blood package at the top, with the same
-tests and deploy files. So the workflow runs the same CI on the branch (its Blood tests,
+Every design is on `main` now, behind the Theme switch, so this is for a branch with
+something new: a design branch (one Blood package at the top) or a branch of `main`
+(the workspace). Either has a `./build.sh` that builds `dist/`, so the workflow runs
+the same CI on the branch (its Blood tests,
 `./build.sh`, then `tests/shared/` and the branch's own `tests/design/` under the
 production CSP), and ships its `dist/` with **main's** deploy setup (Dockerfile,
 Caddyfile, scripts), like a release, with the health check and rollback. A branch whose

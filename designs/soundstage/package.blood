@@ -1,0 +1,7 @@
+Package {
+    name: "moosecodes-soundstage"
+    version: "0.1.0"
+    entry: "moosecodes.stage.root"
+    caps: []
+    ffi: Ffi { symbols: ["stage_*"] }
+}

@@ -1,0 +1,41 @@
+namespace moosecodes.console
+
+test "every program draws, fits its buffer and stays on the tube" {
+    for channel in 0..CHANNELS {
+        for tick in 0..12 {
+            for knob in 0..3 {
+                let b = Beam.new(STROKES)
+                run_program(mut b, channel, tick.to_f32() * 1.7, knob.to_f32() / 2.0)
+                assert b.count > 20 && b.count < STROKES
+                for i in 0..b.count * STROKE {
+                    let v = b.out[i]
+                    assert std.f32.is_finite(v)
+                    if i % STROKE < 4 { assert std.f32.abs(v) <= 0.971 }
+                }
+            }
+        }
+    }
+}
+
+test "a cold tube shows nothing" {
+    let out = Vec.filled<f32>(STROKES * STROKE, 0.0)
+    assert root(mut out, 0, 1.0, 0.5, 0.0, 0.0) == 0
+    assert root(mut out, 0, 1.0, 0.5, 1.0, 0.0) > 0
+    assert root(mut out, 99, 1.0, 0.5, 1.0, 0.0) == 0
+}
+
+test "the needle settles on the reading and falls when the power goes" {
+    let state = Vec.filled<f32>(STATE_SIZE, 0.0)
+    for i in 0..400 { assert step(mut state, 0.016, i.to_f32() * 0.016, true, 0.0, 0.898, 0.5, 0.25) }
+    assert std.f32.abs(state[NEEDLE] - 0.898) < 0.02
+    assert std.f32.abs(state[KNOB] - 0.25) < 0.001
+    for i in 0..400 { assert step(mut state, 0.016, i.to_f32() * 0.016, false, 0.0, 0.898, 0.5, 0.25) }
+    assert std.f32.abs(state[NEEDLE]) < 0.02
+    assert state[POWER] == 0.0
+}
+
+test "a project without a figure leaves the needle at rest" {
+    let state = Vec.filled<f32>(STATE_SIZE, 0.0)
+    for i in 0..300 { assert step(mut state, 0.016, i.to_f32() * 0.016, true, 0.0, -1.0, 0.5, 0.0) }
+    assert std.f32.abs(state[NEEDLE]) < 0.02
+}

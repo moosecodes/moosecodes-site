@@ -1,5 +1,5 @@
-# Caddy inside the moosecodes web container: serves the site from /srv (the Blood
-# package's build, dist/, plus deploy/404.html and robots.txt).
+# Caddy inside the moosecodes web container: serves the site from /srv (dist/: the
+# scaffold at /, each other design in its folder, plus deploy/404.html and robots.txt).
 #
 # TLS and HSTS happen at the droplet's edge Caddy (edge-caddy-1, site
 # block deploy/moosecodes.caddy), which reaches this container through the
@@ -42,18 +42,20 @@
 	}
 
 	# Fonts, the icon and robots.txt change rarely: a day.
-	@static path /fonts/* /favicon.svg /robots.txt
+	# Each design keeps its own fonts and icon, at the top or in its folder.
+	@static path /fonts/* /*/fonts/* /img/* /*/img/* /favicon.svg /*/favicon.svg /robots.txt
 	handle @static {
 		header Cache-Control "public, max-age=86400"
 		file_server
 	}
 
-	# The page, organism.js, organism.wasm and style.css keep their names from one
-	# release to the next, so they always revalidate and a deploy shows up at once.
-	# (Caddy serves .wasm as application/wasm, which instantiateStreaming needs.)
+	# Pages, scripts, styles and WebAssembly keep their names from one release to
+	# the next, so they always revalidate and a deploy shows up at once. (Caddy
+	# serves .wasm as application/wasm, which instantiateStreaming needs.) Each
+	# design is a folder: file_server redirects /organism to /organism/, so its
+	# page's relative links resolve inside the folder, then serves its index.html.
 	handle {
 		header Cache-Control "no-cache"
-		try_files {path} {path}/index.html
 		file_server
 	}
 

@@ -1,0 +1,5 @@
+Workspace {
+    // Every design is a member package; blood test, check and lint cover them all.
+    members: ["designs/*"]
+    toolchain: "0.0.26"
+}

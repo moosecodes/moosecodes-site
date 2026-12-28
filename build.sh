@@ -1,9 +1,6 @@
 #!/bin/sh
-# Builds the site into dist/, ready for any static host.
+# Builds every design (designs/*/build.sh) into one site in dist/: the scaffold at
+# /, each other design at /<design>/, every page with the theme switch.
 set -eu
 cd "$(dirname "$0")"
-rm -rf dist
-mkdir -p dist
-blood build moosecodes.organism.root --emit cdylib --target wasm32-unknown-unknown -o dist/organism.wasm
-cp -R web/. dist/
-echo "Built dist/"
+python3 site/assemble.py

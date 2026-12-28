@@ -24,8 +24,8 @@ env:
   SITE: https://moosecodes.net
 
 jobs:
-  # Tags have the Blood package at the top: CI tests the tag, builds dist/, and that
-  # build ships. Only rollbacks meet the older layouts, each shipped as it was
+  # Tags have the Blood workspace (or, v0.2.4, one package) at the top: CI tests the
+  # tag, builds dist/ with ./build.sh, and that build ships. Only rollbacks meet the older layouts, each shipped as it was
   # released: v0.2.2 and v0.2.3 kept the package in organism/ (built here, by the
   # version it pins), v0.2.0 and v0.2.1 have site/ committed, and v0.1.x build the
   # Astro site in their own Dockerfile.
@@ -40,7 +40,7 @@ jobs:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - id: layout
         run: |
-          if [ -f package.blood ]; then kind=current
+          if [ -f workspace.blood ] || [ -f package.blood ]; then kind=current
           elif [ -d organism ]; then kind=organism
           else kind=as-released
           fi

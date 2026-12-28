@@ -5,8 +5,8 @@ description: >
 inputs:
   package:
     description: >
-      The folder with the package.blood to build. Its `toolchain: "X.Y.Z"` pin picks
-      the release; a package without one gets 0.0.25.
+      The folder with the workspace.blood or package.blood to build. Its
+      `toolchain: "X.Y.Z"` pin picks the release; one without a pin gets 0.0.25.
     default: .
 runs:
   using: composite
@@ -17,7 +17,9 @@ runs:
       env:
         PACKAGE: ${{ inputs.package }}
       run: |
-        version="$(sed -nE 's/^[[:space:]]*toolchain:[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$PACKAGE/package.blood" | head -1)"
+        manifest="$PACKAGE/workspace.blood"
+        [ -f "$manifest" ] || manifest="$PACKAGE/package.blood"
+        version="$(sed -nE 's/^[[:space:]]*toolchain:[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$manifest" | head -1)"
         echo "version=${version:-0.0.25}" >> "$GITHUB_OUTPUT"
         echo "$PACKAGE needs Blood ${version:-0.0.25}${version:+ (pinned)}"
         # The pin is met by this install: don't let blood try to switch or download.

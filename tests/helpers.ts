@@ -1,4 +1,11 @@
 import { readFileSync } from 'node:fs';
+
+/** Every design on the site, in the switch's order (site/designs.json). */
+export const DESIGNS: { slug: string; path: string; name: string; summary: string }[] = JSON.parse(
+  readFileSync('site/designs.json', 'utf8'),
+);
+/** Where a design is served: / for the scaffold, /<path>/ for the others. */
+export const urlOf = (design: { path: string }) => (design.path ? `/${design.path}/` : '/');
 import { test as base, type Page } from '@playwright/test';
 
 /**
