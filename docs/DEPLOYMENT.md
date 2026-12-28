@@ -151,6 +151,23 @@ It builds the ref's site from `organism/` (so it needs Blood, Clang and `wasm-ld
 locally), uploads the ref's files plus that build to `~/moosecodes-uploads` over the
 `yesterbox` alias (set `DEPLOY_HOST` to use another) and runs `remote-deploy.sh` with sudo.
 
+## Deploy a branch
+
+GitHub → **Actions** → **Deploy a branch** → **Run workflow**, and enter a branch
+(for example `control-room` or `matrix`). From the terminal:
+`gh workflow run deploy-branch.yml -f branch=control-room --repo moosecodes/moosecodes-site`.
+
+The workflow builds the branch's site by its kind: `organism/` (like `main`), a Blood
+package at the top (the design branches) or an Astro site (`matrix`). It checks that
+the site loads under the production CSP with no violations or console errors
+(`tests/branch/`), then packs it with **main's** deploy setup (Dockerfile, Caddyfile,
+scripts) and deploys it like a release, with the health check and rollback. Only the
+site comes from the branch.
+
+The live `version.txt` reads `<latest tag>-<the branch's commit>`. A branch that fails
+the CSP check isn't deployed: `blood-scaffold`, for one, uses an inline style and a
+`data:` icon. To go back to the latest release, run **Deploy** with its tag.
+
 ## Checking on it
 
 ```
