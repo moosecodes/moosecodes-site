@@ -12,6 +12,9 @@ const PORT = 4323;
 export default defineConfig({
   testDir: 'tests',
   fullyParallel: true,
+  // One at a time in CI: a design animating in software WebGL on a 2-core runner
+  // starves a second test's browser (contexts then fail to open in time).
+  workers: process.env.CI ? 1 : undefined,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: {
