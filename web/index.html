@@ -3,26 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Moosecodes</title>
-  <link rel="icon" href="data:,">
-  <style>
-    :root { color-scheme: light dark; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      min-height: 100svh;
-      display: grid;
-      place-items: center;
-      font-family: system-ui, sans-serif;
-    }
-    h1 { margin: 0; font-size: clamp(2rem, 8vw, 5rem); font-weight: 600; }
-  </style>
-  <script type="module" src="./host.js"></script>
+  <title>MooseCodes: senior software engineer, full-stack and generative AI</title>
+  <meta name="description" content="Mustafa Ishaq is a senior software engineer in Chicago who builds AI products that are measured, tested and deployed.">
+  <meta name="theme-color" content="#070405">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/bodoni-moda.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="organism.js"></script>
 </head>
 <body>
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <svg id="leads" aria-hidden="true"><path/><path/><path/></svg>
+
+  <header>
+    <nav aria-label="Profiles">
+      <a href="https://github.com/moosecodes">GitHub</a>
+      <a href="https://www.linkedin.com/in/mustafaishaq">LinkedIn</a>
+    </nav>
+  </header>
+
   <main>
-    <h1 id="heading"></h1>
-    <noscript><h1>Moosecodes</h1></noscript>
+    <section class="title">
+      <h1>MooseCodes</h1>
+      <p class="role">I’m a senior software engineer. I build AI products that are measured, tested and deployed.</p>
+      <p class="actions">
+        <a class="button" href="https://www.linkedin.com/in/mustafaishaq">Get in touch on LinkedIn</a>
+      </p>
+    </section>
+
+    <ul class="notes">
+      <li tabindex="0" data-anchor="0"><strong>It began in a lab</strong> A biology degree, then two years in a University of Chicago neuroscience lab.</li>
+      <li tabindex="0" data-anchor="1"><strong>More than ten years shipping</strong> Web systems for healthcare, SaaS and enterprise.</li>
+      <li tabindex="0" data-anchor="2"><strong>Now, AI you can check</strong> Every AI project is evaluated, and its results are published.</li>
+    </ul>
   </main>
+
+  <footer id="monitor" hidden>
+    <canvas id="pulse" width="440" height="72" aria-hidden="true"></canvas>
+    <p id="reading"></p>
+    <button id="replay" type="button">Replay opening</button>
+  </footer>
 </body>
 </html>

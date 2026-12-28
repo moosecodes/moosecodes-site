@@ -1,0 +1,311 @@
+namespace moosecodes.organism
+
+/// Numbers per particle that never change: a point, its normal, how far it
+/// follows the head, and its kind.
+pub const BODY_STRIDE: u64 = 8
+/// Numbers per particle that `organism_step` keeps between frames: position and velocity.
+pub const MOTION_STRIDE: u64 = 6
+/// Numbers per particle for drawing: position and brightness.
+pub const DRAW_STRIDE: u64 = 4
+pub const SCENE_SIZE: u64 = 40
+pub const ANCHOR_COUNT: u64 = 3
+
+/// Kinds of particle. `web/organism.js` picks their colors.
+const SKIN: f32 = 0.0
+const VESSEL: f32 = 1.0
+const ANTLER: f32 = 2.0
+const EYES: f32 = 3.0
+const DUST: f32 = 4.0
+
+/// When the first particles start to gather, in seconds.
+const GATHER: f32 = 1.5
+/// When the whole moose has formed.
+pub const FORMED: f32 = 5.4
+
+/// Places particles `from` up to `to` on the moose. Working in batches keeps the
+/// page responsive. Returns how many it wrote, or 0 if they do not fit.
+@export("organism_grow")
+pub fn root(mut body: [f32], from: u32, to: u32) -> u32 {
+    if to < from || to.to_u64() * BODY_STRIDE > body.len() { return 0 }
+    for i in from.to_u64()..to.to_u64() {
+        let kind = kind_of(i)
+        let spot = place(i, kind)
+        let k = i * BODY_STRIDE
+        body[k] = spot.at.x
+        body[k + 1] = spot.at.y
+        body[k + 2] = spot.at.z
+        body[k + 3] = spot.normal.x
+        body[k + 4] = spot.normal.y
+        body[k + 5] = spot.normal.z
+        body[k + 6] = if kind == VESSEL || kind == DUST { 0.0 } else { head_weight(spot.at) }
+        body[k + 7] = kind
+    }
+    to - from
+}
+
+priv fn kind_of(i: u64) -> f32 {
+    let pick = noise(i, 1)
+    if pick < 0.17 { return ANTLER }
+    if pick < 0.31 { return VESSEL }
+    if pick < 0.316 { return EYES }
+    if pick < 0.35 { return DUST }
+    SKIN
+}
+
+/// How much a point follows the head: 0 at the shoulder, 1 from the skull on.
+pub fn head_weight(p: V3) -> f32 {
+    if p.y < 1.15 { return 0.0 }
+    smooth((p.x - 0.62) / 0.42)
+}
+
+priv fn place(i: u64, kind: f32) -> Spot {
+    if kind == ANTLER { return antler_spot(i) }
+    if kind == EYES {
+        let out = any_direction(i, 31)
+        let at = EYE.add(out.scale(0.017))
+        let left: f32 = if noise(i, 33) < 0.5 { -1.0 } else { 1.0 }
+        return Spot { at: v3(at.x, at.y, at.z * left), normal: v3(0.3, 0.1, left) }
+    }
+    if kind == VESSEL {
+        // A vessel particle keeps its path, side and phase instead of a place.
+        let path = (noise(i, 34) * VESSEL_COUNT.to_f32()).to_u64().to_f32()
+        let left: f32 = if noise(i, 35) < 0.5 { -1.0 } else { 1.0 }
+        let wide = 0.006 + 0.02 * noise(i, 36) * noise(i, 37)
+        return Spot { at: v3(path, left, noise(i, 38)), normal: any_direction(i, 39).scale(wide) }
+    }
+    if kind == DUST {
+        let out = any_direction(i, 41)
+        let far = 1.0 + 2.6 * noise(i, 43)
+        return Spot { at: v3(out.x * far, 1.4 + out.y * 1.4, out.z * far), normal: v3(0.0, 1.0, 0.0) }
+    }
+    skin_spot(i)
+}
+
+/// Scatters the particles in the dark, ready for the opening.
+@export("organism_scatter")
+pub fn scatter(mut motion: [f32]) {
+    for i in 0..motion.len() / MOTION_STRIDE {
+        let at = HEART.add(any_direction(i, 51).scale(1.2 + 3.4 * noise(i, 53)))
+        let k = i * MOTION_STRIDE
+        motion[k] = at.x
+        motion[k + 1] = std.f32.abs(at.y)
+        motion[k + 2] = at.z
+        for j in 3..6 { motion[k + j] = 0.0 }
+    }
+}
+
+/// How hard the heart is pushing, from 0 to about 1: a strong beat, then a weak one.
+@export("organism_beat")
+pub fn beat(time: f32) -> f32 {
+    let phase = std.f32.rem_euclid(time * 0.8, 1.0)
+    bump(phase, 0.1, 0.04) + 0.55 * bump(phase, 0.3, 0.05)
+}
+
+priv fn bump(x: f32, at: f32, wide: f32) -> f32 {
+    let d = (x - at) / wide
+    std.f32.exp(0.0 - d * d)
+}
+
+/// The pose the pointer asks for. Each goes from -1 to 1.
+@derive(Copy)
+pub struct Pose { pub yaw: f32, pub pitch: f32 }
+
+/// Turns the head toward a point on screen. The moose faces left, so looking
+/// right means turning toward the reader.
+pub fn pose_for(look_x: f32, look_y: f32) -> Pose {
+    Pose {
+        yaw: 0.55 + 0.5 * std.f32.clamp(look_x, -1.0, 1.0),
+        pitch: 0.04 + 0.2 * std.f32.clamp(look_y, -1.0, 1.0),
+    }
+}
+
+/// Moves a point with the head. `weight` is from `head_weight`.
+pub fn Pose.apply(pose: Pose, p: V3, weight: f32) -> V3 {
+    if weight <= 0.0 { return p }
+    let a = pose.yaw * weight
+    let b = pose.pitch * weight
+    // Short series are accurate to a millimeter at these small angles.
+    let aa = a * a
+    let sa = a * (1.0 - aa / 6.0 * (1.0 - aa / 20.0))
+    let ca = 1.0 - aa / 2.0 * (1.0 - aa / 12.0)
+    let d = p.sub(NECK)
+    let x = d.x - d.y * b
+    let y = d.y + d.x * b
+    NECK.add(v3(x * ca + d.z * sa, y, d.z * ca - x * sa))
+}
+
+/// The view for a frame.
+@derive(Copy)
+pub struct Camera { pub eye: V3, pub target: V3, pub slope: f32, pub shift_x: f32, pub shift_y: f32 }
+
+/// The camera starts close to the heart and pulls back as the moose forms.
+pub fn camera(time: f32, aspect: f32, look_x: f32, look_y: f32) -> Camera {
+    let back = smooth((time - 0.9) / 4.6)
+    let narrow = aspect < 1.0
+    let turn = -0.86 + 0.5 * (1.0 - back) + 0.07 * look_x + 0.03 * std.f32.sin(time * 0.17)
+    let far: f32 = if narrow { 7.4 + (0.75 - std.f32.min(0.75, aspect)) * 13.0 } else { 6.7 + 2.2 * std.f32.max(0.0, 1.6 - aspect) }
+    let away = mix(2.1, far, back)
+    let (s, c) = std.f32.sin_cos(turn)
+    let target = HEART.toward(v3(0.35, 1.5, 0.0), back)
+    Camera {
+        eye: target.add(v3(c * away, mix(0.05, -0.28, back) + 0.12 * look_y, s * away)),
+        target,
+        slope: 0.32,
+        shift_x: if narrow { 0.0 } else { 0.25 * back },
+        shift_y: if narrow { 0.42 * back } else { 0.02 * back },
+    }
+}
+
+/// The column-major matrix that takes the world to the screen.
+pub fn Camera.matrix(s: Camera, aspect: f32) -> [f32; 16] {
+    let near: f32 = 0.1
+    let far: f32 = 60.0
+    let back = s.eye.sub(s.target).unit()
+    let right = v3(0.0, 1.0, 0.0).cross(back).unit()
+    let up = back.cross(right)
+    let px = 1.0 / (s.slope * aspect)
+    let py = 1.0 / s.slope
+    let a = (far + near) / (near - far)
+    let b = 2.0 * far * near / (near - far)
+    let ex = 0.0 - right.dot(s.eye)
+    let ey = 0.0 - up.dot(s.eye)
+    let ez = 0.0 - back.dot(s.eye)
+    [
+        px * right.x - s.shift_x * back.x, py * up.x - s.shift_y * back.x, a * back.x, 0.0 - back.x,
+        px * right.y - s.shift_x * back.y, py * up.y - s.shift_y * back.y, a * back.y, 0.0 - back.y,
+        px * right.z - s.shift_x * back.z, py * up.z - s.shift_y * back.z, a * back.z, 0.0 - back.z,
+        px * ex - s.shift_x * ez, py * ey - s.shift_y * ez, a * ez + b, 0.0 - ez,
+    ]
+}
+
+/// The places the page labels: an antler, the heart and a hoof.
+pub fn anchor(i: u64) -> V3 {
+    match i { 0 => v3(0.8, 2.62, -0.86), 1 => HEART, _ => v3(0.44, 0.34, -0.21) }
+}
+
+/// Writes the camera matrix (16 numbers), its position (3), the heartbeat, the
+/// head's yaw and pitch, then each label's place in the world (3) and on screen
+/// (2, from -1 to 1). Returns false if `out` is too small.
+@export("organism_scene")
+pub fn scene(mut out: [f32], time: f32, aspect: f32, look_x: f32, look_y: f32) -> bool {
+    if out.len() < SCENE_SIZE { return false }
+    let shape = std.f32.max(0.3, aspect)
+    let view = camera(time, shape, look_x, look_y)
+    let m = view.matrix(shape)
+    let pose = pose_for(look_x, look_y)
+    for i in 0..16 { out[i] = m[i] }
+    out[16] = view.eye.x
+    out[17] = view.eye.y
+    out[18] = view.eye.z
+    out[19] = beat(time)
+    out[20] = pose.yaw
+    out[21] = pose.pitch
+    for i in 0..ANCHOR_COUNT {
+        let rest = anchor(i)
+        let p = pose.apply(rest, head_weight(rest))
+        let w = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15]
+        let k = 22 + i * 5
+        out[k] = p.x
+        out[k + 1] = p.y
+        out[k + 2] = p.z
+        out[k + 3] = (m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12]) / w
+        out[k + 4] = (m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13]) / w
+    }
+    true
+}
+
+/// Moves every particle by one frame and writes what to draw. The pointer is a
+/// ray from (`ex`, `ey`, `ez`) along (`dx`, `dy`, `dz`), and `shock` is the
+/// number of seconds since the last click, or negative for none. A `dt` of 0
+/// puts every particle in its place at once. Returns how many it moved.
+@export("organism_step")
+pub fn step(
+    body: [f32], mut motion: [f32], mut draw: [f32], count: u32, time: f32, dt: f32,
+    look_x: f32, look_y: f32, ex: f32, ey: f32, ez: f32, dx: f32, dy: f32, dz: f32, shock: f32,
+) -> u32 {
+    let n = count.to_u64()
+    if n * BODY_STRIDE > body.len() || n * MOTION_STRIDE > motion.len() || n * DRAW_STRIDE > draw.len() { return 0 }
+    let pose = pose_for(look_x, look_y)
+    let eye = v3(ex, ey, ez)
+    let ray = v3(dx, dy, dz)
+    let h = std.f32.clamp(dt, 0.0, 0.034)
+    let snap = dt <= 0.0
+    let breath = std.f32.sin(time * 1.25)
+    let burst = shock >= 0.0 && shock < 1.4
+    let front = shock * 3.2
+    let hit = eye.add(ray.scale(ray.dot(HEART.sub(eye))))
+    let now = beat(time)
+    for i in 0..n {
+        let b = i * BODY_STRIDE
+        let kind = body[b + 7]
+        let rest = v3(body[b], body[b + 1], body[b + 2])
+        let normal = v3(body[b + 3], body[b + 4], body[b + 5])
+        let glow: f32 = 1.0
+        let target = rest
+        if kind == VESSEL {
+            // Blood flows out from the heart, and each beat travels with it.
+            let t = std.f32.fract(rest.z + time * 0.085)
+            let p = vessel(rest.x.to_u64(), t)
+            target = v3(p.x, p.y, p.z * rest.y).add(normal)
+            target = pose.apply(target, head_weight(target))
+            glow = 0.3 + 1.5 * beat(time - t * 0.55) * (1.0 - 0.45 * t)
+            if t < 0.05 { glow += 1.4 * now }
+        } else if kind == DUST {
+            let sway = time * 0.12 + rest.x * 4.0
+            target = rest.add(v3(std.f32.sin(sway), std.f32.sin(sway * 1.3) * 0.5, std.f32.cos(sway)).scale(0.2))
+        } else {
+            if kind == SKIN {
+                let ribs = smooth(1.0 - std.f32.abs(rest.x) / 0.9) * smooth((rest.y - 0.95) / 0.25)
+                target = rest.add(normal.scale(breath * 0.014 * ribs))
+            }
+            target = pose.apply(target, body[b + 6])
+        }
+        let k = i * MOTION_STRIDE
+        let d = i * DRAW_STRIDE
+        if snap {
+            for j in 3..6 { motion[k + j] = 0.0 }
+            store(mut motion, k, target)
+            store(mut draw, d, target)
+            draw[d + 3] = glow
+            continue
+        }
+        let at = v3(motion[k], motion[k + 1], motion[k + 2])
+        let speed = v3(motion[k + 3], motion[k + 4], motion[k + 5])
+        // The body grows outward from the heart.
+        let away = target.sub(HEART).size()
+        let mine = (i & 1023).to_f32() / 1024.0
+        let pull = smooth((time - GATHER - away * 1.05 - mine * 0.5) / 1.1)
+        let push = target.sub(at).scale(26.0 * pull).sub(speed.scale(1.2 + 6.2 * pull))
+        if pull < 1.0 {
+            // Until its turn comes, a particle circles the heart.
+            let out = at.sub(HEART)
+            let loose = 1.0 - pull
+            push = push.add(v3(out.z, std.f32.sin(at.x * 3.0 + time) * 0.4, 0.0 - out.x).scale(0.9 * loose)).sub(out.scale(0.35 * loose))
+        }
+        let toward = at.sub(eye)
+        let near = toward.sub(ray.scale(toward.dot(ray)))
+        let gap = near.dot(near)
+        if gap < 0.05 && pull > 0.0 { push = push.add(near.scale((0.05 - gap) * 900.0)) }
+        if burst {
+            let out = at.sub(hit)
+            let r = out.size()
+            let wave = std.f32.max(0.0, 1.0 - std.f32.abs(r - front) / 0.3)
+            if wave > 0.0 { push = push.add(out.scale(wave * 75.0 * (1.4 - shock) / (0.2 + r))) }
+            glow += wave * 1.2
+        }
+        speed = speed.add(push.scale(h))
+        let next = at.add(speed.scale(h))
+        store(mut motion, k, next)
+        store(mut motion, k + 3, speed)
+        store(mut draw, d, next)
+        draw[d + 3] = glow * (0.05 + 0.95 * pull) * smooth(time / 1.4)
+    }
+    count
+}
+
+@inline
+priv fn store(mut out: [f32], k: u64, p: V3) {
+    out[k] = p.x
+    out[k + 1] = p.y
+    out[k + 2] = p.z
+}
