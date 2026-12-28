@@ -1,0 +1,5 @@
+# The image needs only the built site (dist/, from ./build.sh) and the server's
+# files in deploy/. Everything else stays out of the build context.
+*
+!dist
+!deploy

@@ -1,27 +1,14 @@
-# MooseCodes portfolio
+# moosecodes.net: portfolio
 
-A portfolio landing page set in a small 3D city made of falling code. Each project's screenshot is a rooftop
-billboard, and scrolling flies the camera from one to the next. It is written in
-[Blood](https://github.com/anomalyco/blood) and drawn with WebGL 2.
+A portfolio landing page set in a small 3D city made of falling code. Each project's screenshot is a rooftop billboard, and scrolling flies the camera from one to the next. It is written in [Blood](https://github.com/anomalyco/blood) and drawn with WebGL 2.
 
-Building needs Blood 0.0.25, Clang and `wasm-ld` (`brew install llvm lld` on macOS).
+This is a design branch, `matrix-theme`, with the same layout as `main`: the Blood package at the top (`package.blood`, the `.blood` files, `web/` and `build.sh`, which builds the site into `dist/`), with the same deploy setup, CI and shared tests. What it draws and how: [docs/DESIGN.md](docs/DESIGN.md). The full project README, with the architecture and the deploy pipeline, is on `main`.
 
-```sh
-blood test                           # run the tests
-./build.sh                           # build the site into dist/
-python3 -m http.server 8000 -d dist  # view it at http://localhost:8000
+```bash
+blood test           # the Blood package's tests
+./build.sh           # the site, into dist/
+npm ci && npm test   # dist/ under the production CSP (tests/shared, tests/design)
+npm run serve        # view it at http://localhost:8000
 ```
 
-- `content.blood`: the projects, bio and links. Edit this to change the text.
-- `page.blood`: turns the content into `index.html` at build time
-- `city.blood`: builds the city, billboards, moose and traffic
-- `camera.blood`: where each billboard stands and how the camera flies
-- `web/city.js`: loads the WebAssembly module and draws what it returns
-- `web/style.css`, `web/img/`, `web/fonts/`: styles, screenshots and fonts (SIL Open Font License)
-
-Without WebGL 2 or WebAssembly, the page shows the screenshots beside the text. With reduced motion
-on, the camera jumps between stops and nothing else moves.
-
-To add a project with a screenshot, add it to `tour()` in `content.blood`, give it a billboard in
-`camera.blood`, and raise `STOPS` and `BOARD_COUNT`. The tests check that every billboard fits on
-screen and that no building hides it.
+To put this design live: **Actions → Deploy a branch** with `matrix-theme`. To go back: **Actions → Deploy** with the latest tag.
