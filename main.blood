@@ -1,0 +1,25 @@
+namespace moosecodes
+
+const HEADING: str = "Moosecodes"
+
+/// Writes the page heading to `out` as UTF-8 and returns its length in bytes,
+/// or 0 if it does not fit. `web/host.js` calls this once the module loads.
+@export("app_heading")
+pub fn root(mut out: [u8]) -> u32 {
+    let text: [u8] = HEADING
+    if text.len() > out.len() { return 0 }
+    for i in 0..text.len() { out[i] = text[i] }
+    text.len().to_u32()
+}
+
+test "the heading is the site name" {
+    let out = Vec.filled<u8>(64, 0)
+    let n = root(mut out)
+    assert std.text.from_utf8_slice(out.view_of()[0..n.to_u64()])? == "Moosecodes"
+}
+
+test "a heading that does not fit writes nothing" {
+    let out = Vec.filled<u8>(4, 0)
+    assert root(mut out) == 0
+    assert out[0] == 0
+}
