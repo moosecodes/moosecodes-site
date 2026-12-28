@@ -1,25 +1,39 @@
 name: Blood
 description: >
-  Installs Blood (a pinned release, checksum-verified, cached between runs) and
+  Installs the Blood release a package pins (checksum-verified, cached between runs) and
   makes sure Clang and wasm-ld are on the PATH, for building organism/.
 inputs:
-  version:
-    description: The Blood release to install. organism/ is written for this one.
-    default: "0.0.25"
+  package:
+    description: >
+      The folder with the package.blood to build. Its `toolchain: "X.Y.Z"` pin picks
+      the release; a package without one gets 0.0.25, which the unpinned design
+      branches were written for.
+    default: organism
 runs:
   using: composite
   steps:
-    - name: Restore Blood ${{ inputs.version }}
+    - name: The Blood release the package pins
+      id: version
+      shell: bash
+      env:
+        PACKAGE: ${{ inputs.package }}
+      run: |
+        version="$(sed -nE 's/^[[:space:]]*toolchain:[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$PACKAGE/package.blood" | head -1)"
+        echo "version=${version:-0.0.25}" >> "$GITHUB_OUTPUT"
+        echo "$PACKAGE needs Blood ${version:-0.0.25}${version:+ (pinned)}"
+        # The pin is met by this install: don't let blood try to switch or download.
+        echo "BLOOD_TOOLCHAIN=local" >> "$GITHUB_ENV"
+    - name: Restore Blood ${{ steps.version.outputs.version }}
       id: cache
       uses: actions/cache@v4
       with:
         path: ~/.local/blood
-        key: blood-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}
-    - name: Install Blood ${{ inputs.version }} (checksum-verified)
+        key: blood-${{ steps.version.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
+    - name: Install Blood ${{ steps.version.outputs.version }} (checksum-verified)
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
       env:
-        VERSION: ${{ inputs.version }}
+        VERSION: ${{ steps.version.outputs.version }}
       run: |
         case "$(uname -sm)" in
           "Linux x86_64") host=linux-x86_64 ;;

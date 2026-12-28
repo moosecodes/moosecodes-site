@@ -200,7 +200,7 @@ CI runs everything below on every push. The Deploy workflow runs it all again on
 
 ## Updating the site
 
-Needs Blood 0.0.25, Clang 16+ and `wasm-ld` (see [organism/README.md](organism/README.md)).
+Needs Blood 0.0.26 (the version `organism/package.blood` pins; `blood` switches to it), Clang 16+ and `wasm-ld` (see [organism/README.md](organism/README.md)).
 
 ```bash
 cd organism && blood test && cd ..   # the Blood package's tests
