@@ -3,12 +3,28 @@
  */
 import { expect, openWithProductionCsp, test } from '../helpers';
 
-test('Blood starts the console and steers the beam', async ({ page }) => {
-  const problems = await openWithProductionCsp(page);
-  // console.js writes the beam's stroke count once Blood is running.
-  await expect(page.locator('#trace')).toContainText('strokes a frame', { timeout: 20_000 });
-  await expect(page.locator('html')).toHaveClass(/\blive\b/);
-  expect(problems).toEqual([]);
+// The status line (#trace) is written after about ten frames. CI draws in software
+// WebGL, where a frame of the full console can take seconds, so the tests that wait
+// for it use a smaller window and more time.
+test.describe('the beam', () => {
+  test.use({ viewport: { width: 800, height: 500 } });
+  test.describe.configure({ timeout: 90_000 });
+
+  test('Blood starts the console and steers the beam', async ({ page }) => {
+    const problems = await openWithProductionCsp(page);
+    // console.js writes the beam's stroke count once Blood is running.
+    await expect(page.locator('#trace')).toContainText('strokes a frame', { timeout: 60_000 });
+    await expect(page.locator('html')).toHaveClass(/\blive\b/);
+    expect(problems).toEqual([]);
+  });
+
+  test('the power switch turns the machine off', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#trace')).toContainText('strokes a frame', { timeout: 60_000 });
+    await page.locator('#power').click();
+    await expect(page.locator('#power')).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('#trace')).toHaveText('The machine is off.', { timeout: 30_000 });
+  });
 });
 
 test('the selector and the channel keys switch the project', async ({ page }) => {
@@ -49,12 +65,4 @@ test('every project has a figure, a label, a picture and a key', async ({ page }
     const reading = Number(m.reading);
     expect(reading === -1 || (reading >= 0 && reading <= 1), `${m.id}: ${m.reading}`).toBe(true);
   }
-});
-
-test('the power switch turns the machine off', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.locator('#trace')).toContainText('strokes a frame', { timeout: 20_000 });
-  await page.locator('#power').click();
-  await expect(page.locator('#power')).toHaveAttribute('aria-checked', 'false');
-  await expect(page.locator('#trace')).toHaveText('The machine is off.');
 });
