@@ -22,7 +22,8 @@ for (const motion of ['no-preference', 'reduce'] as const) {
 test('the page has a title and a language', async ({ request }) => {
   const html = await (await request.get('/')).text();
   expect(html).toMatch(/<title>[^<]+<\/title>/);
-  expect(html).toMatch(/<html[^>]* lang="[^"]+"/);
+  // Either quote style: the city designs generate their HTML with single quotes.
+  expect(html).toMatch(/<html[^>]*\slang=["'][^"']+["']/);
 });
 
 test('no axe violations (WCAG 2.2 A/AA)', async ({ page }) => {
