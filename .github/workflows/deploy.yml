@@ -24,15 +24,46 @@ env:
   SITE: https://moosecodes.net
 
 jobs:
+  # Releases from v0.2.2 on have organism/: CI tests the tag and builds its site,
+  # and that build ships. Older tags (rollbacks) can't go through today's CI: v0.2.0
+  # and v0.2.1 have site/ committed, and v0.1.x build the Astro site in their own
+  # Dockerfile. Each passed its own CI when it was released, so they ship as they
+  # were, as git archive.
+  layout:
+    name: How the tag is built
+    runs-on: ubuntu-latest
+    outputs:
+      built_in_ci: ${{ steps.layout.outputs.built_in_ci }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - id: layout
+        run: |
+          if [ -d organism ]; then
+            echo "built_in_ci=true" >> "$GITHUB_OUTPUT"
+            echo "$TAG has organism/: CI builds its site"
+          else
+            echo "built_in_ci=false" >> "$GITHUB_OUTPUT"
+            echo "$TAG predates organism/: it ships as it was released"
+          fi
+
   ci:
     name: CI on the tagged commit
+    needs: layout
+    if: needs.layout.outputs.built_in_ci == 'true'
     uses: ./.github/workflows/ci.yml
     with:
       ref: refs/tags/${{ inputs.tag || github.ref_name }}
 
   deploy:
     name: Deploy to moosecodes.net
-    needs: [ci]
+    needs: [layout, ci]
+    # Runs after CI passes, or without it for a tag from before organism/.
+    if: >-
+      always() && needs.layout.result == 'success' &&
+      (needs.ci.result == 'success' ||
+       (needs.ci.result == 'skipped' && needs.layout.outputs.built_in_ci == 'false'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -53,6 +84,7 @@ jobs:
 
       # The site CI built from the tagged commit's organism/ (ci.yml, job organism).
       - uses: actions/download-artifact@v8
+        if: needs.layout.outputs.built_in_ci == 'true'
         with:
           name: site
           path: ${{ runner.temp }}/site
@@ -64,6 +96,7 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           NAME: ${{ steps.release.outputs.name }}
+          BUILT_IN_CI: ${{ needs.layout.outputs.built_in_ci }}
         run: |
           [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::Secrets missing: run deploy/ci/install-ci-access.sh once"; exit 1; }
           install -m 700 -d ~/.ssh
@@ -71,8 +104,13 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           # The key's forced command on the server accepts only a release name, plus the
           # archive on stdin, and runs that release's deploy/remote-deploy.sh. The archive
-          # is the tag's files plus the site built from them (scripts/pack-release.sh).
-          scripts/pack-release.sh "$TAG" "$RUNNER_TEMP/site" |
+          # is the tag's files plus the site built from them (scripts/pack-release.sh), or
+          # for a tag from before organism/, the tag's files alone.
+          if [ "$BUILT_IN_CI" = true ]; then
+            scripts/pack-release.sh "$TAG" "$RUNNER_TEMP/site"
+          else
+            git archive --format=tar.gz "$TAG"
+          fi |
             ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
                 -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "$NAME"
 
