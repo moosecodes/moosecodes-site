@@ -5,8 +5,7 @@
  * and link it uses works. A design's own checks go in tests/design/.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
-import { openWithProductionCsp } from '../helpers';
+import { expect, openWithProductionCsp, test } from '../helpers';
 
 for (const motion of ['no-preference', 'reduce'] as const) {
   test(`loads under the production policy with no violations or errors (motion: ${motion})`, async ({ page }) => {

@@ -1,8 +1,7 @@
 /**
  * The Organism's own checks (tests/shared/ has the ones every design passes).
  */
-import { expect, test } from '@playwright/test';
-import { openWithProductionCsp } from '../helpers';
+import { expect, openWithProductionCsp, test } from '../helpers';
 
 test('Blood starts and moves the particles under the production policy', async ({ page }) => {
   const problems = await openWithProductionCsp(page);
