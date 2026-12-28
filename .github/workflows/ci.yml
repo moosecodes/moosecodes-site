@@ -1,0 +1,138 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call: # deploy.yml runs this on the tagged commit before deploying it
+    inputs:
+      ref:
+        description: "Git ref to check out (default: the triggering ref)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  # The name prefix of the base images in CI. .github/actions/base-images loads them
+  # from the Actions cache, or pulls them from ECR Public, mirror.gcr.io or Docker Hub
+  # (whichever answers) and names them with this prefix, so the Caddy check,
+  # deploy/tests/*.test.sh and the compose build never pull from a registry.
+  MOOSECODES_REGISTRY: public.ecr.aws/docker/library
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  blood:
+    name: Blood (tests, check, lint and build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/blood
+      - name: Test, check and lint the Blood package
+        run: |
+          blood test
+          blood check
+          blood lint
+      - name: Build the site into dist/
+        run: ./build.sh
+      # The site and image jobs, and the Deploy workflows, use this build.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  site:
+    name: Site (shared and design checks under the production CSP)
+    needs: blood
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm test # tests/shared (every design) and tests/design (this one's own)
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  deploy-scripts:
+    name: Deploy scripts (shellcheck, harnesses)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - run: shellcheck deploy/deploy.sh deploy/remote-deploy.sh deploy/ci/moosecodes-ci-deploy deploy/ci/install-ci-access.sh deploy/ci/remote-install-ci.sh deploy/tests/*.sh .github/actions/base-images/pull.sh scripts/*.sh build.sh
+      - uses: ./.github/actions/base-images
+        with:
+          images: debian:stable-slim
+      - run: deploy/tests/remote-deploy.test.sh
+      - run: deploy/tests/ci-deploy.test.sh
+
+  image:
+    name: Docker image and Caddy config
+    needs: blood
+    runs-on: ubuntu-latest
+    env:
+      MOOSECODES_VERSION: v0.0.0-ci
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: ./.github/actions/base-images
+        with:
+          images: caddy:2.10.2-alpine
+      - name: Validate Caddy files
+        run: |
+          docker run --rm -v "$PWD/deploy:/cfg:ro" "$MOOSECODES_REGISTRY/caddy:2.10.2-alpine" sh -c '
+            caddy validate --adapter caddyfile --config /cfg/Caddyfile &&
+            caddy validate --adapter caddyfile --config /cfg/moosecodes.caddy'
+      - name: Validate compose file
+        run: docker compose -f deploy/compose.production.yaml config --quiet
+      - name: Build and start the container, locked down as in production
+        run: docker compose -f deploy/compose.production.yaml up -d --build
+      - name: Check health, version and headers
+        run: |
+          for _ in $(seq 1 20); do curl -fsS http://127.0.0.1:8120/health >/dev/null && break; sleep 1; done
+          test "$(curl -fsS http://127.0.0.1:8120/health)" = ok
+          test "$(curl -fsS http://127.0.0.1:8120/version.txt)" = "$MOOSECODES_VERSION"
+          headers="$(curl -fsS -D - -o /dev/null http://127.0.0.1:8120/)"
+          echo "$headers"
+          for h in "Content-Security-Policy: default-src 'self'" "X-Content-Type-Options: nosniff" \
+                   "Referrer-Policy:" "Permissions-Policy:" "Cache-Control: no-cache"; do
+            grep -qiF "$h" <<<"$headers" || { echo "::error::missing header: $h"; exit 1; }
+          done
+          grep -qiF "script-src 'self' 'wasm-unsafe-eval'" <<<"$headers" || { echo "::error::CSP doesn't allow the site's WebAssembly"; exit 1; }
+          # instantiateStreaming needs the WebAssembly MIME type, for whichever module the design ships
+          wasm="$(find dist -maxdepth 1 -name '*.wasm' | head -1)"
+          curl -fsS -D - -o /dev/null "http://127.0.0.1:8120/${wasm#dist/}" | grep -qi "content-type: application/wasm"
+          curl -fsS -D - -o /dev/null http://127.0.0.1:8120/favicon.svg | grep -qi "cache-control: public, max-age=86400"
+          curl -s http://127.0.0.1:8120/no-such-page | grep -q "Not here"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8120/no-such-page)" = 404
+      - name: Container logs
+        if: always()
+        run: docker compose -f deploy/compose.production.yaml logs --tail 50

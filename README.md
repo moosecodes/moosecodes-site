@@ -1,23 +1,14 @@
-# MooseCodes: The Control Room
+# moosecodes.net: The Control Room
 
-The visitor sits at the console of a fictional machine. A selector switches between projects, a round tube draws each
-one as a moving picture, and the needle points to the project's published figure. It is written in
-[Blood](https://github.com/anomalyco/blood) and drawn with WebGL 2.
+The visitor sits at the console of a fictional machine. A selector switches between projects, a round tube draws each one as a moving picture, and the needle points to the project's published figure. It is written in [Blood](https://github.com/anomalyco/blood) and drawn with WebGL 2.
 
-Building needs Blood 0.0.25, Clang and `wasm-ld` (`brew install llvm lld` on macOS).
+This is a design branch, `control-room`, with the same layout as `main`: the Blood package at the top (`package.blood`, the `.blood` files, `web/` and `build.sh`, which builds the site into `dist/`), with the same deploy setup, CI and shared tests. What it draws and how: [docs/DESIGN.md](docs/DESIGN.md). The full project README, with the architecture and the deploy pipeline, is on `main`.
 
-```sh
-blood test                           # run the tests
-./build.sh                           # build the site into dist/
-python3 -m http.server 8000 -d dist  # view it at http://localhost:8000
+```bash
+blood test           # the Blood package's tests
+./build.sh           # the site, into dist/
+npm ci && npm test   # dist/ under the production CSP (tests/shared, tests/design)
+npm run serve        # view it at http://localhost:8000
 ```
 
-- `programs.blood`: the picture that each project draws on the tube
-- `beam.blood`: strokes of the beam
-- `console.blood`: the tube's warm-up, the needle and the knobs
-- `web/index.html`: the projects and controls. Every control is a real button, link or slider.
-- `web/console.js`: lights the hardware behind those controls, and makes the sounds
-- `web/fonts/`: Barlow Condensed and Courier Prime (SIL Open Font License)
-
-Sound is off until the visitor turns it on. With reduced motion on, each picture is drawn once and holds still.
-Without WebGL 2, the page keeps the project list and the typed notes.
+To put this design live: **Actions → Deploy a branch** with `control-room`. To go back: **Actions → Deploy** with the latest tag.

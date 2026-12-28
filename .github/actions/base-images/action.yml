@@ -1,0 +1,40 @@
+name: Base images
+description: >
+  Loads the base images CI needs from the Actions cache, or pulls them with
+  registry fallbacks and retries (pull.sh) and caches them for the next run.
+  They are named $MOOSECODES_REGISTRY/<image>, so later steps never pull.
+inputs:
+  images:
+    description: Images to provide, space-separated (e.g. "caddy:2.10.2-alpine debian:stable-slim").
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Cache key
+      id: key
+      shell: bash
+      env:
+        IMAGES: ${{ inputs.images }}
+      # A new key each ISO week, so floating tags (debian:stable-slim) pick up updates.
+      run: echo "key=base-images-$(printf '%s' "$IMAGES $MOOSECODES_REGISTRY" | sha256sum | cut -c1-16)-$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+    - name: Restore cached images
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/base-images.tar
+        key: ${{ steps.key.outputs.key }}
+    - name: Load cached images
+      if: steps.cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: docker load --quiet --input "$RUNNER_TEMP/base-images.tar"
+    - name: Pull images (with fallbacks) and save them for the cache
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        IMAGES: ${{ inputs.images }}
+      run: |
+        # shellcheck disable=SC2086  # IMAGES is a space-separated list
+        "$GITHUB_ACTION_PATH/pull.sh" $IMAGES
+        names=()
+        for image in $IMAGES; do names+=("$MOOSECODES_REGISTRY/$image"); done
+        docker save --output "$RUNNER_TEMP/base-images.tar" "${names[@]}"
