@@ -1,0 +1,7 @@
+Package {
+    name: "moosecodes"
+    version: "0.1.0"
+    entry: "moosecodes.organism.root"
+    caps: []
+    ffi: Ffi { symbols: ["organism_*"] }
+}

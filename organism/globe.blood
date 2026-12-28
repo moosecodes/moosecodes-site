@@ -1,0 +1,80 @@
+namespace moosecodes.organism
+
+/// The world's land in cells of 10 degrees, from the north pole down and from
+/// 180 degrees west across. An `x` is land.
+const LAND: [str; 18] = [
+    ".............xxx....................",
+    "......xxxxx.xxxx...x.......xx.......",
+    ".xxxxxxxxxxx.x..x..xxxxxxxxxxxxxxxxx",
+    "..x..xxxxxxx.....x.xxxxxxxxxxxxx.xx.",
+    ".....xxxxxxx......xxxxxxxxxxxxxxx...",
+    "......xxxxx......xx..xxxxxxxxx.x....",
+    ".......x........xxxxxxxxxxxxxx......",
+    "........xx......xxxxxxx..x.xx.x.....",
+    "..........xxx....xxxxxx....xxx......",
+    "..........xxxxx....xxx......xx.xx...",
+    "..........xxxx.....xxxx.......xxx...",
+    "...........xxx.....xxxx......xxxxx..",
+    "...........xx......xx........x.xx..x",
+    "..........xx......................x.",
+    "..........x.........................",
+    "...........x........................",
+    "..xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+]
+
+/// A place on the globe in radians.
+@derive(Copy)
+pub struct Spherical { pub lon: f32, pub lat: f32 }
+
+/// Whether a place is land. The cells blend into each other, and a ripple
+/// roughens the coast.
+pub fn is_land(p: Spherical) -> bool {
+    let ripple = 0.16 * std.f32.sin(p.lon * 23.0 + 2.0 * std.f32.sin(p.lat * 17.0)) + 0.12 * std.f32.sin(p.lat * 41.0 + p.lon * 13.0)
+    let x = (p.lon / std.f32.PI + 1.0) * 18.0 + 35.5 + ripple
+    let y = std.f32.clamp((0.5 - p.lat / std.f32.PI) * 18.0 - 0.5 + ripple, 0.0, 16.99)
+    let col = x.to_u64()
+    let row = y.to_u64()
+    let u = std.f32.fract(x)
+    let top = mix(land_cell(row, col), land_cell(row, col + 1), u)
+    let low = mix(land_cell(row + 1, col), land_cell(row + 1, col + 1), u)
+    mix(top, low, std.f32.fract(y)) > 0.46
+}
+priv fn land_cell(row: u64, col: u64) -> f32 { if LAND[row].byte(col % 36) == 'x' { 1.0 } else { 0.0 } }
+
+/// A repeatable place on land.
+pub fn land_spot(i: u64) -> Spherical {
+    let p = Spherical { lon: 0.0, lat: 0.0 }
+    for k in 0..24 {
+        p = Spherical { lon: (noise(i, 200 + k * 2) * 2.0 - 1.0) * std.f32.PI, lat: std.f32.asin(noise(i, 201 + k * 2) * 1.94 - 0.94) }
+        if is_land(p) { return p }
+    }
+    p
+}
+
+/// Chicago, then the cities its links reach.
+const CITIES: [Spherical; 9] = [
+    Spherical { lon: -1.529, lat: 0.731 }, Spherical { lon: -0.002, lat: 0.899 }, Spherical { lon: -0.814, lat: -0.411 },
+    Spherical { lon: -2.137, lat: 0.659 }, Spherical { lon: 0.059, lat: 0.113 }, Spherical { lon: -1.730, lat: 0.339 },
+    Spherical { lon: -0.065, lat: 0.705 }, Spherical { lon: -1.293, lat: -0.210 }, Spherical { lon: -1.291, lat: 0.710 },
+]
+pub const LINKS: u64 = 8
+
+/// The place on a globe of radius 1. Positive `z` faces the reader.
+pub fn Spherical.point(p: Spherical, spin: f32) -> V3 {
+    let (sl, cl) = std.f32.sin_cos(p.lon + spin)
+    let (sa, ca) = std.f32.sin_cos(p.lat)
+    // Tip the north toward the reader.
+    let y = sa * 0.921 - cl * ca * 0.389
+    v3(sl * ca, y, cl * ca * 0.921 + sa * 0.389)
+}
+
+/// A point `t` of the way along link `i`, which rises off the globe.
+pub fn link_point(i: u64, t: f32, spin: f32) -> V3 {
+    let a = CITIES[0].point(spin)
+    let b = CITIES[1 + i % LINKS].point(spin)
+    let gap = a.sub(b).size()
+    a.toward(b, t).unit().scale(1.0 + gap * 0.62 * t * (1.0 - t) * 2.0)
+}
+
+pub fn city_point(i: u64, spin: f32) -> V3 { CITIES[i].point(spin) }

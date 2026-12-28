@@ -1,0 +1,163 @@
+namespace moosecodes.organism
+
+/// A limb that tapers from radius `ra` at `a` to `rb` at `b`. `share` is how
+/// many particles it gets for its size.
+@derive(Copy)
+pub struct Bone { pub a: V3, pub b: V3, pub ra: f32, pub rb: f32, pub share: f32 = 1.0 }
+
+/// One side of the moose. The other side is its mirror image in `z`.
+const BONES: [Bone; 22] = [
+    // Barrel, hump, belly and rump.
+    Bone { a: V3 { x: 0.52, y: 1.43 }, b: V3 { x: -0.7, y: 1.44 }, ra: 0.37, rb: 0.32 },
+    Bone { a: V3 { x: 0.42, y: 1.76 }, b: V3 { x: 0.0, y: 1.63 }, ra: 0.18, rb: 0.17 },
+    Bone { a: V3 { x: 0.36, y: 1.25 }, b: V3 { x: -0.4, y: 1.32 }, ra: 0.29, rb: 0.24 },
+    Bone { a: V3 { x: -0.78, y: 1.48, z: 0.08 }, b: V3 { x: -0.9, y: 1.32, z: 0.1 }, ra: 0.27, rb: 0.22 },
+    // Neck, skull, muzzle, nose, jaw and bell.
+    Bone { a: V3 { x: 0.66, y: 1.58 }, b: V3 { x: 1.12, y: 1.84 }, ra: 0.28, rb: 0.165, share: 1.5 },
+    Bone { a: V3 { x: 1.16, y: 1.93 }, b: V3 { x: 1.42, y: 1.79 }, ra: 0.135, rb: 0.1, share: 2.6 },
+    Bone { a: V3 { x: 1.42, y: 1.79 }, b: V3 { x: 1.7, y: 1.59 }, ra: 0.095, rb: 0.1, share: 2.8 },
+    Bone { a: V3 { x: 1.69, y: 1.59 }, b: V3 { x: 1.79, y: 1.47 }, ra: 0.108, rb: 0.088, share: 3.0 },
+    Bone { a: V3 { x: 1.24, y: 1.77 }, b: V3 { x: 1.64, y: 1.46 }, ra: 0.095, rb: 0.055, share: 2.2 },
+    Bone { a: V3 { x: 1.12, y: 1.62 }, b: V3 { x: 1.15, y: 1.26 }, ra: 0.075, rb: 0.022, share: 2.0 },
+    // Ear.
+    Bone { a: V3 { x: 1.1, y: 2.0, z: 0.1 }, b: V3 { x: 1.0, y: 2.08, z: 0.2 }, ra: 0.035, rb: 0.055, share: 2.6 },
+    Bone { a: V3 { x: 1.0, y: 2.08, z: 0.2 }, b: V3 { x: 0.9, y: 2.13, z: 0.33 }, ra: 0.055, rb: 0.012, share: 2.6 },
+    // Front leg.
+    Bone { a: V3 { x: 0.46, y: 1.42, z: 0.19 }, b: V3 { x: 0.38, y: 1.02, z: 0.2 }, ra: 0.2, rb: 0.115, share: 1.2 },
+    Bone { a: V3 { x: 0.38, y: 1.02, z: 0.2 }, b: V3 { x: 0.44, y: 0.6, z: 0.19 }, ra: 0.11, rb: 0.062, share: 1.7 },
+    Bone { a: V3 { x: 0.44, y: 0.6, z: 0.19 }, b: V3 { x: 0.42, y: 0.15, z: 0.19 }, ra: 0.06, rb: 0.038, share: 2.2 },
+    Bone { a: V3 { x: 0.43, y: 0.12, z: 0.19 }, b: V3 { x: 0.5, y: 0.04, z: 0.19 }, ra: 0.044, rb: 0.05, share: 2.4 },
+    // Hind leg.
+    Bone { a: V3 { x: -0.76, y: 1.4, z: 0.17 }, b: V3 { x: -0.62, y: 1.02, z: 0.2 }, ra: 0.24, rb: 0.14, share: 1.2 },
+    Bone { a: V3 { x: -0.62, y: 1.02, z: 0.2 }, b: V3 { x: -0.94, y: 0.66, z: 0.19 }, ra: 0.13, rb: 0.062, share: 1.7 },
+    Bone { a: V3 { x: -0.94, y: 0.66, z: 0.19 }, b: V3 { x: -0.88, y: 0.15, z: 0.19 }, ra: 0.06, rb: 0.038, share: 2.2 },
+    Bone { a: V3 { x: -0.87, y: 0.12, z: 0.19 }, b: V3 { x: -0.8, y: 0.04, z: 0.19 }, ra: 0.044, rb: 0.05, share: 2.4 },
+    // Tail and brow.
+    Bone { a: V3 { x: -1.08, y: 1.5 }, b: V3 { x: -1.17, y: 1.36 }, ra: 0.045, rb: 0.025, share: 1.5 },
+    Bone { a: V3 { x: 1.14, y: 2.0 }, b: V3 { x: 1.15, y: 2.02, z: 0.1 }, ra: 0.075, rb: 0.055, share: 1.5 },
+]
+
+pub const HEART: V3 = V3 { x: 0.4, y: 1.33, z: 0.0 }
+/// Where the neck turns.
+pub const NECK: V3 = V3 { x: 0.8, y: 1.7, z: 0.0 }
+pub const EYE: V3 = V3 { x: 1.3, y: 1.9, z: 0.112 }
+
+/// The blood vessels, as paths of up to six points out from the heart.
+const VESSELS: [V3; 36] = [
+    // Up the neck to the nose.
+    V3 { x: 0.4, y: 1.33 }, V3 { x: 0.72, y: 1.56 }, V3 { x: 1.08, y: 1.8 }, V3 { x: 1.24, y: 1.86 }, V3 { x: 1.48, y: 1.72 }, V3 { x: 1.74, y: 1.54 },
+    // Up the neck to the antlers.
+    V3 { x: 0.4, y: 1.33 }, V3 { x: 0.68, y: 1.62 }, V3 { x: 1.05, y: 1.9 }, V3 { x: 1.15, y: 2.03, z: 0.12 }, V3 { x: 1.1, y: 2.12, z: 0.42 }, V3 { x: 1.0, y: 2.36, z: 0.78 },
+    // Front leg.
+    V3 { x: 0.4, y: 1.33 }, V3 { x: 0.46, y: 1.26, z: 0.12 }, V3 { x: 0.38, y: 1.02, z: 0.2 }, V3 { x: 0.44, y: 0.6, z: 0.19 }, V3 { x: 0.42, y: 0.2, z: 0.19 }, V3 { x: 0.47, y: 0.05, z: 0.19 },
+    // Along the spine and down the hind leg.
+    V3 { x: 0.4, y: 1.33 }, V3 { x: 0.0, y: 1.56 }, V3 { x: -0.6, y: 1.5, z: 0.08 }, V3 { x: -0.62, y: 1.02, z: 0.2 }, V3 { x: -0.94, y: 0.66, z: 0.19 }, V3 { x: -0.86, y: 0.08, z: 0.19 },
+    // Around the ribs.
+    V3 { x: 0.4, y: 1.33 }, V3 { x: 0.3, y: 1.12, z: 0.14 }, V3 { x: 0.0, y: 1.14, z: 0.24 }, V3 { x: -0.3, y: 1.3, z: 0.27 }, V3 { x: -0.55, y: 1.46, z: 0.2 }, V3 { x: -0.9, y: 1.46, z: 0.06 },
+    // Over the shoulder.
+    V3 { x: 0.4, y: 1.33 }, V3 { x: 0.5, y: 1.5, z: 0.2 }, V3 { x: 0.4, y: 1.7, z: 0.14 }, V3 { x: 0.12, y: 1.66, z: 0.12 }, V3 { x: -0.2, y: 1.52, z: 0.22 }, V3 { x: -0.6, y: 1.3, z: 0.24 },
+]
+pub const VESSEL_COUNT: u64 = 6
+
+/// The point `t` of the way along a vessel, from 0 to 1.
+pub fn vessel(path: u64, t: f32) -> V3 {
+    let at = clamp01(t) * 4.999
+    let i = at.to_u64()
+    let base = path * 6 + i
+    VESSELS[base].toward(VESSELS[base + 1], at - i.to_f32())
+}
+
+priv fn Bone.distance(bone: Bone, p: V3) -> f32 {
+    let along = bone.b.sub(bone.a)
+    let h = clamp01(p.sub(bone.a).dot(along) / along.dot(along))
+    p.sub(bone.a.add(along.scale(h))).size() - mix(bone.ra, bone.rb, h)
+}
+
+/// How far a point is from the skin. It is negative inside the body.
+pub fn skin_distance(p: V3) -> f32 {
+    let side = v3(p.x, p.y, std.f32.abs(p.z))
+    let d: f32 = 9.0
+    for i in 0..BONES.len() {
+        let e = BONES[i].distance(side)
+        // Blend neighbors so that limbs grow out of the body without a seam.
+        let h = std.f32.max(0.0, 0.07 - std.f32.abs(d - e)) / 0.07
+        d = std.f32.min(d, e) - h * h * 0.0175
+    }
+    d
+}
+
+pub fn skin_normal(p: V3) -> V3 {
+    let e: f32 = 0.004
+    let d = skin_distance(p)
+    v3(
+        skin_distance(v3(p.x + e, p.y, p.z)) - d,
+        skin_distance(v3(p.x, p.y + e, p.z)) - d,
+        skin_distance(v3(p.x, p.y, p.z + e)) - d,
+    ).unit()
+}
+
+/// A point on the moose with the direction it faces.
+@derive(Copy)
+pub struct Spot { pub at: V3, pub normal: V3 }
+
+/// Picks a repeatable point on the skin for a particle.
+pub fn skin_spot(i: u64) -> Spot {
+    let total: f32 = 0.0
+    for k in 0..BONES.len() { total += BONES[k].weight() }
+    let pick = noise(i, 11) * total
+    let k: u64 = 0
+    while k + 1 < BONES.len() && pick > BONES[k].weight() {
+        pick -= BONES[k].weight()
+        k += 1
+    }
+    let bone = BONES[k]
+    let t = noise(i, 12)
+    let out = any_direction(i, 13)
+    let at = bone.a.toward(bone.b, t).add(out.scale(mix(bone.ra, bone.rb, t)))
+    if noise(i, 15) < 0.5 { at.z = 0.0 - at.z }
+    let normal = out
+    for step in 0..4 {
+        normal = skin_normal(at)
+        at = at.sub(normal.scale(skin_distance(at)))
+    }
+    Spot { at, normal }
+}
+
+priv fn Bone.weight(bone: Bone) -> f32 {
+    (bone.b.sub(bone.a).size() + bone.ra + bone.rb) * (bone.ra + bone.rb) * bone.share
+}
+
+/// Picks a repeatable point on the antlers: a short beam that opens into a
+/// broad, cupped palm with tines around its edge.
+pub fn antler_spot(i: u64) -> Spot {
+    let left: f32 = if noise(i, 21) < 0.5 { -1.0 } else { 1.0 }
+    let part = noise(i, 22)
+    if part < 0.13 {
+        let t = noise(i, 23)
+        let out = any_direction(i, 24)
+        let at = v3(1.15, 2.04, 0.1).toward(v3(1.1, 2.14, 0.4), t).add(out.scale(0.036))
+        return Spot { at: v3(at.x, at.y, at.z * left), normal: v3(out.x, out.y, out.z * left) }
+    }
+    // The main palm sweeps back, and a smaller one reaches forward over the brow.
+    let brow = part < 0.33
+    let spread: f32 = if brow { 0.75 } else { 1.5 }
+    let tines: f32 = if brow { 7.5 } else { 5.6 }
+    let turn = (noise(i, 23) * 2.0 - 1.0) * spread
+    let ridge = std.f32.max(0.0, std.f32.cos(turn * tines))
+    let palm: f32 = if brow { 0.17 } else { 0.4 }
+    let reach: f32 = if brow { 0.27 } else { 0.32 }
+    let edge = palm + reach * ridge * ridge * ridge
+    let along = std.f32.pow(noise(i, 24), 0.42) * edge
+    let heading = if brow { turn + 1.15 } else { turn - 0.42 }
+    let (s, c) = std.f32.sin_cos(heading)
+    let from = v3(1.1, 2.13, 0.36)
+    let out = along * c
+    let fore = along * s
+    let lift = along * 0.3 + along * along * 0.55 - fore * 0.55
+    let thick = (noise(i, 25) - 0.5) * 0.03
+    let normal = v3(0.5, 0.75, c * -0.6).unit()
+    Spot {
+        at: v3(from.x + fore * 1.05, from.y + lift + thick, (from.z + out) * left),
+        normal: v3(normal.x, normal.y, normal.z * left),
+    }
+}
