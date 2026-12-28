@@ -3,19 +3,21 @@ import { test as base, type Page } from '@playwright/test';
 
 /**
  * Every test gets a browser of its own, launched for it and killed after it. A
- * design busy drawing in software WebGL (CI has no GPU) can wedge its browser, and
- * a shared one then fails the tests after it; this way it only fails its own.
+ * design busy drawing in software WebGL (CI has no GPU) can wedge its browser: a
+ * shared one then fails the tests after it, and even closing it politely can
+ * outlast the time limit. So each test's browser is a process of its own, killed
+ * outright when the test ends.
  */
 export const test = base.extend({
   page: async ({ playwright, browserName, launchOptions, baseURL, viewport }, use) => {
-    const browser = await playwright[browserName].launch(launchOptions);
-    // A context of its own (axe needs one), in a browser of its own.
-    const context = await browser.newContext({ baseURL, viewport });
-    const page = await context.newPage();
+    const server = await playwright[browserName].launchServer(launchOptions);
     try {
-      await use(page);
+      const browser = await playwright[browserName].connect(server.wsEndpoint());
+      // A context of its own (axe needs one), in a browser of its own.
+      const context = await browser.newContext({ baseURL, viewport });
+      await use(await context.newPage());
     } finally {
-      await browser.close();
+      await server.kill();
     }
   },
 });
