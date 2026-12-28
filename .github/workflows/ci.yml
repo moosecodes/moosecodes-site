@@ -73,7 +73,10 @@ jobs:
         if: failure()
         with:
           name: playwright-report
-          path: playwright-report/
+          # Each failing test's error context and screenshot.
+          path: |
+            playwright-report/
+            test-results/
           retention-days: 7
 
   deploy-scripts:
