@@ -1,6 +1,7 @@
 # Deploying moosecodes.net
 
-The site is a static Astro build served by one small, locked-down Caddy container
+The site is the static build in `site/` (from the Blood project, copied in by
+`scripts/sync-site.sh`), served by one small, locked-down Caddy container
 on the `yesterbox-prod-01` droplet. It deploys the same way as the other apps:
 **push a `vX.Y.Z` tag and GitHub Actions does the rest.**
 
@@ -27,7 +28,7 @@ Internet ──443──> edge-caddy-1 (/opt/edge, host network)
 
 | File | Runs where | Does |
 |---|---|---|
-| `deploy/Dockerfile` | droplet (build) | Builds the site with Node, then serves `dist/` with `caddy:2.10.2-alpine` as uid 65534 on :8080 |
+| `deploy/Dockerfile` | droplet (build) | Copies `site/`, `404.html` and `robots.txt` into `caddy:2.10.2-alpine` (nothing is compiled) and serves them as uid 65534 on :8080 |
 | `deploy/Caddyfile` | in the container | Headers (CSP, nosniff, Referrer-, Permissions-Policy), cache lifetimes, `/health`, `/version.txt`, 404 page |
 | `deploy/compose.production.yaml` | droplet | Read-only root, `cap_drop: [ALL]`, `no-new-privileges`, 64 MB, rotated logs, `127.0.0.1:8120` only |
 | `deploy/moosecodes.caddy` | edge Caddy | `moosecodes.net` (HSTS, zstd/gzip, proxy) and the `www` redirect |

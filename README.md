@@ -1,33 +1,33 @@
 # moosecodes.net
 
-**My portfolio site, built and run like a production service: a static Astro site that ships 2.6 KB of JavaScript, sets a strict Content-Security-Policy with no exceptions, passes WCAG 2.2 AA in every theme, and deploys from a git tag to a hardened container on a server I run, with automatic rollback.**
+**My portfolio site, run like a production service. The page is *The Organism*: 80,000 particles, shaped by a WebAssembly module written in Blood and lit with WebGL 2, that form a moose and then each of my projects as you scroll. This repo serves it from a locked-down container behind a strict Content-Security-Policy, and deploys it from a git tag with automatic rollback.**
 
 **Live:** [moosecodes.net](https://moosecodes.net)
 
-![Astro](https://img.shields.io/badge/Astro-static-FF5D01?logo=astro&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![WebAssembly](https://img.shields.io/badge/WebAssembly-Blood-654FF0?logo=webassembly&logoColor=white)
+![WebGL 2](https://img.shields.io/badge/WebGL-2-990000?logo=webgl&logoColor=white)
 ![Caddy](https://img.shields.io/badge/Caddy-2.10-1F88C0?logo=caddy&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-locked%20down-2496ED?logo=docker&logoColor=white)
 ![WCAG](https://img.shields.io/badge/WCAG%202.2-AA-2ea44f)
 ![CSP](https://img.shields.io/badge/CSP-self%20only%20%2B%20Trusted%20Types-2ea44f)
 
-![The moosecodes.net home page in the terminal theme](docs/screenshot.png)
+![The opening: a moose made of glowing particles beside the name MooseCodes, with notes on the right and a heartbeat line of projects along the bottom](docs/screenshot.jpg)
 
-A portfolio page is small, so I used it to show how I build software: every claim on this page is enforced by a test, a header or a script.
+![Scrolled to Compete: the particles form a report surrounded by parallel researcher agents, beside the project's description and its 89.8% figure](docs/screenshot-compete.jpg)
 
 ## What this project shows
 
-- **Security by default:** the page loads nothing from other sites. The policy allows only same-origin files, with no inline scripts or styles, and Trusted Types are required. There is no backend, no cookies, no tracking and no secrets on the server.
-- **Accessibility you can check:** axe runs on the production build in all 4 themes, in light and dark mode, and the build fails on any WCAG 2.2 AA violation, including color contrast.
-- **Performance by design:** 11 KB of gzipped HTML, 7.6 KB of CSS and 2.6 KB of JavaScript. Screenshots are converted to AVIF and WebP at the sizes the layout needs, and everything in `/assets` is cached for a year.
+- **Graphics engineering in the browser:** a simulation in WebAssembly moves 80,000 particles in a few milliseconds a frame (the page shows the live figure in its corner), and WebGL 2 lights them with depth of field, bloom and tone mapping. On a slow device the page lowers its resolution or its particle count, whichever is holding it back.
+- **Security that holds with WebAssembly:** the page loads nothing from other sites. Scripts, styles, fonts and the module all come from this origin, with no inline scripts or styles, and Trusted Types are required. The policy's one addition for WebAssembly, `'wasm-unsafe-eval'`, lets the page compile its own module and nothing else.
+- **Accessible as well as animated:** the words are ordinary HTML, so the page works without WebGL or JavaScript. With reduced motion on, each finished form is shown without moving. axe checks the page in CI for WCAG 2.2 AA.
+- **Small:** about 37 KB gzipped for the page, styles, script and WebAssembly module, plus 92 KB for two fonts.
 - **Deploys that can't take the site down:** a version tag runs the full CI, ships to the server and health-checks the new release. If the check fails, the previous release starts again. The CI key can run exactly one command on the server.
-- **Infrastructure tested like code:** the deploy scripts are checked with shellcheck, and every branch runs in a throwaway container in CI. CI also builds the production container with the production lockdown and checks its headers.
 
 ---
 
 ## System overview
 
-One droplet hosts this site and my other apps. A shared Caddy at the edge handles TLS for every domain, and each app is a container listening only on `127.0.0.1`. The internet can reach the apps only through the edge.
+One droplet hosts this site and my other apps. A shared Caddy at the edge handles TLS for every domain, and each app is a container listening only on `127.0.0.1`. The internet reaches the apps only through the edge.
 
 ```mermaid
 flowchart LR
@@ -39,7 +39,7 @@ flowchart LR
         subgraph Web["moosecodes-web container"]
             direction TB
             C["Caddy as uid 65534<br/>security headers, cache rules,<br/>/health and /version.txt"]
-            F[("Static build<br/>read-only")]
+            F[("site/<br/>read-only")]
             C --> F
         end
 
@@ -48,57 +48,42 @@ flowchart LR
     end
 ```
 
-Each layer has one job:
-
 | Layer | Owns |
 | --- | --- |
 | **Edge Caddy** (shared) | Certificates, HSTS, compression, the `www` → apex redirect. This site adds its block as one file in `/opt/caddy-sites/`. |
-| **Container Caddy** | The CSP and other security headers, cache lifetimes, the 404 page, `/health` and `/version.txt`. These live in the repo, so they're versioned and tested with the code. |
+| **Container Caddy** | The CSP and other security headers, cache lifetimes, the 404 page, `/health` and `/version.txt`. They live in this repo, so they're versioned and tested with the site. |
 | **The image** | The whole release. There are no volumes, no env file and no data: rolling back means starting an older image. |
 
 ---
 
-## How the page is built
+## How the page works
 
-All the content lives in two typed data files. Astro renders them to static HTML at build time, and the build also generates the images the page needs.
+The site is built in a separate repository (`moosecodes-blood`), from Blood source compiled to WebAssembly. `scripts/sync-site.sh` copies that build into `site/` here, and the Docker image serves `site/` as it is: nothing is compiled on the way to production.
 
 ```mermaid
 flowchart LR
-    subgraph Source
-        P["src/data/projects.ts<br/>project cards"]
-        S["src/data/site.ts<br/>name, bio, links"]
-        SH["src/assets/projects/<br/>screenshots"]
-        T["src/styles/themes/<br/>4 themes as CSS variables"]
+    subgraph Blood["moosecodes-blood"]
+        SRC["anatomy, organism, forms,<br/>globe, glyphs (.blood)"]
+        WEB["web/: index.html,<br/>style.css, organism.js, fonts"]
+        SRC -->|"./build.sh<br/>Clang + wasm-ld"| WASM["organism.wasm<br/>64 KB, no imports"]
     end
-
-    subgraph Build["astro build"]
-        R["Static HTML<br/>no inline script or style"]
-        IMG["sharp: AVIF and WebP<br/>at responsive sizes"]
-        OG["og.png: a 1200x630<br/>collage of 4 screenshots"]
-        ICONS["favicons and<br/>sitemap.xml"]
-    end
-
-    P & S --> R
-    SH --> IMG
-    SH --> OG
-    T --> R
-    R & IMG & OG & ICONS --> DIST[("dist/<br/>3.1 MB, hashed assets")]
-    DIST --> IMAGE["Docker image<br/>caddy:2.10.2-alpine"]
+    WASM & WEB -->|"scripts/sync-site.sh"| SITE[("site/ in this repo")]
+    SITE --> IMAGE["Docker image<br/>caddy:2.10.2-alpine"]
 ```
 
-- **Data checked before it renders.** `tests/data.test.ts` checks that slugs and orders are unique, that every URL is well-formed `https`, that Source links point at GitHub, and that every screenshot exists and has alt text.
-- **Placeholders can't ship.** Any text still wrapped in `placeholder(...)` is highlighted in development, and the Deploy workflow refuses to release it.
-- **The social preview is generated, not maintained.** `og.png` is drawn at build time from the first four project screenshots, so it never goes stale.
+In the browser, each frame:
 
-### Themes
+```mermaid
+flowchart LR
+    IN["Pointer and scroll<br/>(organism.js)"] --> STEP["organism_step<br/>(WebAssembly)"]
+    STEP -->|"positions and colors<br/>in linear memory"| GL["WebGL 2: particles,<br/>bloom, depth of field,<br/>tone mapping"]
+    GL --> SCREEN([The canvas])
+    STEP -->|"where each note points"| SVG["SVG leader lines<br/>to the HTML notes"]
+```
 
-There are four themes (**editorial**, **terminal**, **bold** and **warm**), each with light and dark modes. Every color, font, radius and spacing value is a CSS custom property: `tokens.css` names them, each theme sets them, and components use only the variables. Changing the production theme is one line in `src/config.ts`.
-
-A small blocking script, about 700 bytes, applies `?theme=` and `?mode=` before the first paint, so there's no flash of the wrong theme. It's a same-origin file rather than an inline snippet, so the CSP never needs `'unsafe-inline'`. The terminal theme's falling-characters effect is a 1.9 KB script with these limits:
-
-- It is off for visitors who prefer reduced motion.
-- It starts only when the browser is idle and runs at about 20 frames a second.
-- It pauses when it scrolls off screen or the tab is hidden.
+- **The module can only compute.** `organism.wasm` imports nothing, so it can't reach the network or the page. It allocates its own memory, grows the moose in 24 ms slices so the page stays responsive, and returns particle positions that `organism.js` uploads to the GPU.
+- **Words stay HTML.** Headings, descriptions, figures and links are in `index.html`, so screen readers, search engines and visitors without WebGL get the whole page. The canvas and its leader lines are `aria-hidden`.
+- **Motion is optional.** With `prefers-reduced-motion`, the page draws each finished form once, when it scrolls into view, and never animates.
 
 ---
 
@@ -114,11 +99,11 @@ sequenceDiagram
     participant D as remote-deploy.sh (server)
     participant Site as moosecodes.net
 
-    Dev->>GH: git push origin v0.1.15
+    Dev->>GH: git push origin v0.2.0
     par Full CI on the tagged commit
-        Note over GH: types, lint, data tests, build,<br/>axe + CSP + link checks
+        Note over GH: the live site under the production CSP,<br/>axe and link checks
         Note over GH: shellcheck + deploy-script harnesses
-        Note over GH: build and start the locked-down container
+        Note over GH: build and start the locked-down container,<br/>check headers and the .wasm MIME type
     and Release checks
         Note over GH: no placeholder text
     end
@@ -137,7 +122,7 @@ sequenceDiagram
     loop up to 2 minutes
         GH->>Site: GET /version.txt and /health
     end
-    Site-->>GH: v0.1.15-sha, ok
+    Site-->>GH: v0.2.0-sha, ok
 ```
 
 ### Locking down the CI key
@@ -178,9 +163,10 @@ Re-running it rotates the key.
 The response headers, all checked in CI against a running container:
 
 ```text
-Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self';
-                         font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';
-                         form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'
+Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self';
+                         img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none';
+                         base-uri 'self'; form-action 'self'; frame-ancestors 'none';
+                         require-trusted-types-for 'script'
 Strict-Transport-Security: max-age=31536000
 X-Content-Type-Options: nosniff
 X-Frame-Options: DENY
@@ -190,6 +176,8 @@ Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Resource-Policy: same-origin
 ```
 
+`organism.wasm` is served as `application/wasm`, which `WebAssembly.instantiateStreaming` requires. The page and its script, styles and module keep their names from release to release, so they always revalidate; fonts, the icon and `robots.txt` are cached for a day.
+
 ---
 
 ## Testing
@@ -198,31 +186,25 @@ CI runs everything below on every push. The Deploy workflow runs it all again on
 
 | Check | What it proves |
 | --- | --- |
-| `astro check` | TypeScript in strict mode across components and data. |
-| ESLint, with the `jsx-a11y` rules | Accessibility mistakes are caught in the markup before it renders. |
-| Vitest (`tests/data.test.ts`) | Every project has valid URLs, a real screenshot with alt text, and no duplicate slugs, orders or tags. |
-| Playwright + axe | No WCAG 2.2 AA violations on the home and 404 pages in every theme and mode (16 runs). Also checks that `?mode=` overrides the system setting, that terminal stays dark, that an unknown `?theme=` is ignored, the skip link, and no horizontal scrolling on a 360 px phone. |
-| Production CSP in the browser | The page loads under the exact policy read from `deploy/Caddyfile` in every theme, with zero violations and zero console errors, including the canvas animation. |
-| Link checks | Every local `href`, `src` and `srcset` on the built page loads. Every external link comes from the data files. Images below the fold load lazily, as AVIF or WebP. |
-| Motion | The effect runs only in the terminal theme, stops when you switch away, and never runs for visitors who prefer reduced motion. |
+| The live site under the production CSP (`npm run test:site`) | `site/` starts in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`: the module compiles, particles move, and there are zero violations and zero console errors. |
+| Reduced motion | The finished form is shown without moving, and the replay button is hidden. |
+| axe | No WCAG 2.2 A or AA violations on the page. |
+| Links | Every local file the page uses loads, every in-page link has a target, and every external link is `https`. |
+| Container | Builds the image, starts it with the production lockdown, then checks `/health`, `/version.txt`, the headers, the `.wasm` MIME type, cache lifetimes and the 404 page. |
 | shellcheck + harnesses | Every branch of the server deploy script and the CI wrapper, run in a throwaway container: bad names, missing edge, failed health checks, rollback, pruning, Caddy reload failures. |
-| Container | Builds the image, starts it with the production lockdown, then checks `/health`, `/version.txt` and the headers. |
 
 ---
 
-## Run it locally
-
-Requires Node.js 24.
+## Updating the site
 
 ```bash
-npm install
-npm run dev       # http://localhost:4321, with a theme switcher in the corner
-npm run check     # everything CI runs on the site: types, lint, data tests, build, browser tests
+cd ~/Developer/Blood\ Lang/Moosecodes.net && ./build.sh   # in the Blood project
+cd - && scripts/sync-site.sh                               # copy the build into site/
+npm run test:site                                          # check it under the production CSP
+python3 -m http.server 8000 -d site                        # or view it at http://localhost:8000
 ```
 
-Preview any theme on any URL with `?theme=terminal&mode=dark`.
-
-To run the production container:
+Commit `site/`, push, and tag a release. To run the production container locally:
 
 ```bash
 MOOSECODES_VERSION=v0.0.0-local docker compose -f deploy/compose.production.yaml up -d --build
@@ -232,33 +214,29 @@ curl -s http://127.0.0.1:8120/health
 ## Project layout
 
 ```text
-src/
-  data/           projects.ts and site.ts: all the content
-  components/     project card, icons, generated patterns, theme switcher
-  styles/         tokens.css, base.css, themes/ (one file per theme)
-  scripts/        theme.js (before first paint), rain.js (terminal effect)
-  pages/          index, 404, and build-time og.png, favicons, sitemap
-tests/
-  data.test.ts    content checks
-  e2e/            axe, CSP, links and motion, on the production build
+site/                 the live site: the Blood project's build (scripts/sync-site.sh)
+scripts/sync-site.sh  copies a new build into site/
+tests/site/           the live site: production CSP, reduced motion, axe, links
 deploy/
   Dockerfile, Caddyfile, compose.production.yaml   the container
+  404.html, robots.txt                             served alongside site/
   moosecodes.caddy                                 the edge site block
   remote-deploy.sh, deploy.sh                      server deploy and manual deploy
   ci/                                              the forced-command wrapper and its installer
   tests/                                           harnesses for the deploy scripts
 docs/DEPLOYMENT.md                                 first-time setup, rollback, operations
+src/, tests/e2e/, tests/*.test.ts                  the previous site (Astro, four themes), kept but not deployed
 ```
 
 ## Design decisions
 
 | Decision | Why |
 | --- | --- |
+| **Built output committed, not built in CI** | The Blood toolchain (the compiler, Clang and `wasm-ld`) stays out of CI and the image, so a release is a file copy that can't fail to compile. `site/` is exactly what visitors get, and its tests run on those exact files. |
+| **`'wasm-unsafe-eval'`, and nothing looser** | It is the narrowest grant WebAssembly needs: it allows compiling modules, not `eval()` or inline scripts, and `connect-src 'self'` means the only module that can load is this site's own. |
 | **A static site, not a framework app** | A portfolio has nothing to compute per request. Static files have no runtime to patch and almost nothing to attack, and they're fast everywhere. |
-| **Self-hosted on my own server, not a static host** | I run my other apps on the same droplet, so this site uses the same edge, deploy model and rollback. It shows I can operate the infrastructure, not just push to a platform. |
-| **Headers set in the app container, not at the edge** | The policy is versioned with the code it protects, and the browser tests read it straight from `deploy/Caddyfile`. A change to either is tested against the other. |
-| **Fonts bundled, not loaded from a CDN** | No third-party requests and a CSP that's `'self'` everywhere. The default theme's fonts are preloaded so text doesn't shift. |
+| **Self-hosted on my own server, not a static host** | I run my other apps on the same droplet, so this site uses the same edge, deploy model and rollback. |
+| **Headers set in the app container, not at the edge** | The policy is versioned with the site it protects, and the browser tests read it straight from `deploy/Caddyfile`. A change to either is tested against the other. |
 | **Releases are immutable images** | Rollback is starting an older image, which takes seconds. No migration or data to reconcile. |
-| **Content in typed data files** | Adding a project is one object, checked by the type system and the data tests. No CMS to secure. |
 
-Operational details (first-time setup, rolling back, manual deploys) are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Operational details (first-time setup, rolling back, manual deploys) are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The previous Astro site's last release is `v0.1.20`.

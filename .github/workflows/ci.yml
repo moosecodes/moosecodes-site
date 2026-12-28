@@ -42,6 +42,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:a11y # axe in every theme and mode, production CSP, built-page link check
+      - run: npm run test:site # the live site (site/): starts under the production CSP, axe, links
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -89,8 +90,11 @@ jobs:
                    "Referrer-Policy:" "Permissions-Policy:" "Cache-Control: no-cache"; do
             grep -qiF "$h" <<<"$headers" || { echo "::error::missing header: $h"; exit 1; }
           done
-          css="$(curl -fsS http://127.0.0.1:8120/ | grep -oE '/assets/[^"]+\.css' | head -1)"
-          curl -fsS -D - -o /dev/null "http://127.0.0.1:8120$css" | grep -qi "cache-control: public, max-age=31536000, immutable"
+          grep -qiF "script-src 'self' 'wasm-unsafe-eval'" <<<"$headers" || { echo "::error::CSP doesn't allow the site's WebAssembly"; exit 1; }
+          # instantiateStreaming needs the WebAssembly MIME type
+          curl -fsS -D - -o /dev/null http://127.0.0.1:8120/organism.wasm | grep -qi "content-type: application/wasm"
+          curl -fsS -D - -o /dev/null http://127.0.0.1:8120/fonts/bodoni-moda.woff2 | grep -qi "cache-control: public, max-age=86400"
+          curl -s http://127.0.0.1:8120/no-such-page | grep -q "Not here"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8120/no-such-page)" = 404
       - name: Container logs
         if: always()
