@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 4323;
 
 /**
- * The live site: site/ (the Blood project's build, scripts/sync-site.sh) as the
+ * The live site: site/ (built from organism/ by `npm run build`) as the
  * container serves it. The tests add the production Content-Security-Policy from
  * deploy/Caddyfile themselves. WebGL 2 runs on SwiftShader, so CI needs no GPU.
  */

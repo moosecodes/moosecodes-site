@@ -6,3 +6,6 @@ test-results/
 .DS_Store
 .env
 .env.*
+
+# Built from organism/ by scripts/build-site.sh (in CI for every release)
+/site/

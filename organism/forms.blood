@@ -1,0 +1,522 @@
+namespace moosecodes.organism
+
+/// The moose, the nine projects, then the moose again.
+pub const FORMS: u64 = 11
+/// Numbers per particle that `organism_grow` picks for the projects: four at
+/// random, then a place on land.
+pub const SEED_STRIDE: u64 = 6
+/// The middle of every project's form.
+pub const CENTER: V3 = V3 { x: 0.0, y: 1.56, z: 0.0 }
+
+@derive(Copy)
+pub struct Seed { pub a: f32, pub b: f32, pub c: f32, pub d: f32, pub land: Spherical }
+
+/// Where a particle belongs. `x` is the reader's right, `y` is up and `z` is
+/// toward the reader. `tint` goes from ivory at 0 to blood at 1, and `cut` marks
+/// the moment when a flowing particle starts over.
+@derive(Copy)
+pub struct Mark { pub at: V3, pub glow: f32, pub tint: f32 = 0.0, pub cut: bool = false }
+
+/// Places one particle in project `form`, from 1 to 9. `rest` is its place on the moose.
+pub fn mark(form: u64, s: Seed, kind: f32, rest: V3, time: f32) -> Mark {
+    match form {
+        1 => compete(s, time)
+        2 => yesterbox(s, time)
+        3 => chatbot(s, time)
+        4 => talent(s, time)
+        5 => shortlinks(s, time)
+        6 => news(s, kind, rest, time)
+        7 => hangman(s, time)
+        8 => vault(s, time)
+        _ => liker(s, time)
+    }
+}
+
+/// A direction picked by two numbers from 0 to 1.
+priv fn sphere(u: f32, v: f32) -> V3 {
+    let y = u * 2.0 - 1.0
+    let (s, c) = std.f32.sin_cos(v * std.f32.TAU)
+    let r = std.f32.sqrt(std.f32.max(0.0, 1.0 - y * y))
+    v3(c * r, y, s * r)
+}
+/// Splits a number from 0 to 1 into which of `n` groups it is in, and where in that group.
+priv fn split(x: f32, n: f32) -> (u64, f32) {
+    let k = std.f32.min(x, 0.999999) * n
+    (k.to_u64(), std.f32.fract(k))
+}
+priv fn turned(p: V3, yaw: f32, roll: f32) -> V3 {
+    let (sr, cr) = std.f32.sin_cos(roll)
+    let (sy, cy) = std.f32.sin_cos(yaw)
+    let x = p.x * cr - p.y * sr
+    v3(x * cy + p.z * sy, p.x * sr + p.y * cr, p.z * cy - x * sy)
+}
+/// A point on a sheet of type `wide` by `tall`: its edge, or one of its lines.
+priv fn sheet(s: Seed, wide: f32, tall: f32, lines: f32, page: u64) -> V3 {
+    if s.d < 0.2 {
+        let (side, t) = split(s.b, 4.0)
+        let u = t - 0.5
+        return match side {
+            0 => v3(u * wide, tall * 0.5, 0.0)
+            1 => v3(u * wide, tall * -0.5, 0.0)
+            2 => v3(wide * 0.5, u * tall, 0.0)
+            _ => v3(wide * -0.5, u * tall, 0.0)
+        }
+    }
+    let (line, thick) = split(s.c, lines)
+    let long = 0.55 + 0.28 * noise(page * 64 + line, 71)
+    v3((s.b * long - 0.41) * wide, tall * (0.41 - 0.82 * line.to_f32() / (lines - 1.0)) + (thick - 0.5) * tall * 0.022, 0.0)
+}
+
+const AGENTS: u64 = 6
+
+priv fn agent_at(k: u64, time: f32) -> V3 {
+    let (s, c) = std.f32.sin_cos(k.to_f32() / 6.0 * std.f32.TAU + 0.36)
+    v3(c * 1.12, s * 0.86 + 0.025 * std.f32.sin(time * 0.9 + k.to_f32() * 2.0), 0.55 * std.f32.sin(k.to_f32() * 2.3))
+}
+priv fn source_at(k: u64, j: u64, time: f32) -> V3 {
+    let lean = j.to_f32() - 2.0
+    let (s, c) = std.f32.sin_cos(k.to_f32() / 6.0 * std.f32.TAU + 0.36 + lean * 0.42)
+    agent_at(k, time).add(v3(c * 0.46, s * 0.42, lean * 0.13 * (if k % 2 == 0 { 1.0 } else { -1.0 })))
+}
+
+/// Compete: researchers gather evidence from their sources and carry it to one report.
+priv fn compete(s: Seed, time: f32) -> Mark {
+    if s.a < 0.2 {
+        return Mark { at: sheet(Seed { a: s.a * 5.0, ..s }, 0.56, 0.76, 12.0, 1).add(v3(0.0, 0.0, 0.02)), glow: 0.95 }
+    }
+    if s.a < 0.42 {
+        let (k, f) = split((s.a - 0.2) / 0.22, 6.0)
+        let shell = 0.135 + 0.012 * f
+        return Mark { at: agent_at(k, time).add(sphere(s.b, s.c + time * 0.03).scale(shell)), glow: 0.62 }
+    }
+    if s.a < 0.54 {
+        let (k, f) = split((s.a - 0.42) / 0.12, 6.0)
+        let (j, g) = split(f, 5.0)
+        return Mark { at: source_at(k, j, time).add(sphere(s.b, s.c).scale(0.034 * std.f32.cbrt(s.d))), glow: 0.7 }
+    }
+    let (k, f) = split((s.a - 0.54) / 0.46, 6.0)
+    let (j, g) = split(f, 5.0)
+    let t = std.f32.fract(s.b + time * 0.13)
+    let hub = agent_at(k, time)
+    let jitter = sphere(s.c, s.d).scale(0.012 + 0.02 * g * s.c)
+    let desk = v3(hub.x * 0.2, hub.y * 0.34, 0.03)
+    let at = if t < 0.42 { source_at(k, j, time).toward(hub, t / 0.42) } else { hub.toward(desk, (t - 0.42) / 0.58) }
+    let pulse = heartbeat(time - t * 0.9)
+    Mark { at: at.add(jitter), glow: (0.35 + 0.9 * pulse) * smooth(t * 12.0) * smooth((1.0 - t) * 9.0), tint: 1.0, cut: t < 0.012 }
+}
+
+const LETTERS: f32 = 52.0
+
+/// Yesterbox: a swirl of mail settles into four ordered rows, most urgent on top.
+priv fn yesterbox(s: Seed, time: f32) -> Mark {
+    let (id, f) = split(s.a, LETTERS)
+    let n = id.to_f32()
+    let trip = std.f32.fract(time * 0.042 + n / LETTERS)
+    let settle = smooth((trip - 0.24) / 0.26)
+    let row = ((id * 7) % 4).to_f32()
+    let lane = ((id / 4) % 3).to_f32() - 1.0
+    let wild = v3(0.0, std.f32.sin(time * 0.8 + n * 2.1) * 0.85, std.f32.cos(time * 0.65 + n * 1.7) * 0.75)
+    let mid = v3(-1.55 + trip * 3.1, mix(wild.y, 0.78 - row * 0.5, settle), mix(wild.z, lane * 0.5, settle))
+    // An envelope is an outline, a flap and a faint face.
+    let w: f32 = 0.17
+    let h: f32 = 0.112
+    let u = s.c * 2.0 - 1.0
+    let p = if s.b < 0.3 { v3(u * w, if s.d < 0.5 { h } else { 0.0 - h }, 0.0) }
+        else if s.b < 0.5 { v3(if s.d < 0.5 { w } else { 0.0 - w }, u * h, 0.0) }
+        else if s.b < 0.78 { v3(u * w, h - (1.0 - std.f32.abs(u)) * h * 1.15, 0.004) }
+        else { v3(u * w, (s.d * 2.0 - 1.0) * h, 0.0) }
+    let loose = 1.0 - settle
+    let turn = turned(p, (time * 0.7 + n) * loose + 0.22 * settle, std.f32.sin(time * 0.6 + n * 3.0) * 1.4 * loose)
+    let edge = smooth(trip * 14.0) * smooth((1.0 - trip) * 14.0)
+    let face: f32 = if s.b >= 0.78 { 0.28 } else { 0.85 }
+    Mark { at: mid.add(turn), glow: edge * face * (1.0 - 0.14 * row * settle), tint: if row == 0.0 { settle } else { 0.0 }, cut: trip < 0.004 }
+}
+
+const PAGES: u64 = 35
+
+priv fn page_at(id: u64) -> V3 {
+    let y = 1.0 - 2.0 * (id.to_f32() + 0.5) / 35.0
+    let (s, c) = std.f32.sin_cos(id.to_f32() * 2.39996)
+    let r = std.f32.sqrt(1.0 - y * y)
+    v3(c * r * 1.24 + 0.06, y * 0.98 - 0.08, s * r * 0.95)
+}
+/// Five pages answer each question, the way the retriever returns its top five.
+priv fn answer_page(round: u64, k: u64) -> u64 { (round * 11 + k * 7) % PAGES }
+priv fn answering(time: f32) -> (u64, f32) {
+    let t = time * 0.17 + 0.4
+    let beat = std.f32.fract(t)
+    (t.to_u64(), smooth((beat - 0.06) * 5.0) * smooth((1.0 - beat) * 7.0))
+}
+const QUESTION: V3 = V3 { x: 0.0, y: 1.16, z: 0.75 }
+/// The passage on an answering page.
+priv fn passage_at(id: u64, lit: f32) -> V3 { page_at(id).add(v3(-0.02, 0.04, 0.42 * lit)) }
+
+/// RAG Chatbot: a cloud of pages, where a question lights the passages that answer it.
+priv fn chatbot(s: Seed, time: f32) -> Mark {
+    let (round, lit) = answering(time)
+    if s.a < 0.8 {
+        let (id, f) = split(s.a / 0.8, 35.0)
+        let chosen = (id + PAGES * 11 - (round * 11) % PAGES) % 7 == 0
+        let on = if chosen { lit } else { 0.0 }
+        let p = sheet(Seed { a: f, ..s }, 0.36, 0.48, 9.0, id).scale(1.0 + 0.22 * on)
+        let sway = 0.16 * std.f32.sin(time * 0.5 + id.to_f32()) * (1.0 - on)
+        let at = page_at(id).add(turned(p, page_at(id).x * 0.25 + sway, 0.05 * std.f32.sin(id.to_f32() * 4.0))).add(v3(0.0, 0.0, 0.42 * on))
+        let hit = on > 0.0 && s.d >= 0.2 && std.f32.abs(p.y - 0.045) < 0.05
+        return Mark { at, glow: if hit { 0.6 + 2.6 * on } else { 0.42 + 0.5 * on }, tint: if hit { on } else { 0.0 } }
+    }
+    if s.a < 0.83 {
+        return Mark { at: QUESTION.add(sphere(s.b, s.c).scale(0.07 * std.f32.cbrt(s.d))), glow: 0.5 + 0.9 * lit }
+    }
+    let (k, f) = split((s.a - 0.83) / 0.17, 5.0)
+    let t = std.f32.fract(s.b + time * 0.3)
+    let end = passage_at(answer_page(round, k), lit)
+    let at = QUESTION.toward(end, t).add(v3(0.0, 0.0, 0.5 * t * (1.0 - t))).add(sphere(s.c, s.d).scale(0.01))
+    Mark { at, glow: lit * 0.9 * smooth((1.0 - t) * 8.0), tint: 1.0, cut: t < 0.03 }
+}
+
+pub const CANDIDATES: u64 = 72
+
+/// A candidate's score from 0 to 1, given its rank from 0 (worst) to 1 (best).
+priv fn score_at(rank: f32) -> f32 { 0.1 + 0.9 * (0.55 * rank + 0.45 * std.f32.pow(rank, 5.0)) }
+/// The top of a candidate's line, on a wall that curves toward the reader at its ends.
+priv fn candidate_at(place: f32, score: f32) -> V3 {
+    let x = place * 2.0 - 1.0
+    v3(x * 1.2 + 0.04, -0.98 + 1.98 * score, 0.45 * x * x - 0.15)
+}
+/// Shuffles the candidates: powers in the integers modulo 73 visit each rank once.
+pub fn rank_of(id: u64) -> u64 {
+    let n = id + 1
+    let square = n * n % (CANDIDATES + 1)
+    square * square % (CANDIDATES + 1) * n % (CANDIDATES + 1) - 1
+}
+/// How far a candidate has moved to its place in the order. Each moves a moment
+/// after the one ranked below it.
+priv fn sorted_by(rank: f32, time: f32) -> f32 {
+    let phase = std.f32.fract(time * 0.07 + 0.5)
+    smooth((phase - 0.08 - rank * 0.16) / 0.13) * smooth((0.99 - phase - 0.06 * rank) / 0.07)
+}
+
+/// Talent Match: candidates stand at the height of their score, then sort themselves
+/// until the best stand together.
+priv fn talent(s: Seed, time: f32) -> Mark {
+    let (id, f) = split(s.a, CANDIDATES.to_f32())
+    let last = (CANDIDATES - 1).to_f32()
+    let rank = rank_of(id).to_f32() / last
+    let sorted = sorted_by(rank, time)
+    let moving = 4.0 * sorted * (1.0 - sorted)
+    let top = candidate_at(mix(id.to_f32() / last, rank, sorted), score_at(rank)).add(v3(0.0, 0.0, moving * (0.35 + 0.4 * noise(id, 83))))
+    let best = rank > 0.95
+    let tint = if best { sorted } else { 0.0 }
+    if s.b < 0.34 {
+        let size: f32 = if best { mix(0.016, 0.03, sorted) } else { 0.016 }
+        return Mark { at: top.add(sphere(s.c, s.d).scale(size)), glow: 0.75 + 0.6 * tint + 0.5 * moving, tint }
+    }
+    // The line fades toward the floor.
+    let down = s.c * s.c
+    Mark { at: v3(top.x + (s.d - 0.5) * 0.005, mix(top.y, -1.0, down), top.z), glow: 0.62 * (1.0 - 0.75 * down) + 0.5 * tint * (1.0 - down), tint }
+}
+
+priv fn globe_spin(time: f32) -> f32 { 1.02 + 0.34 * std.f32.sin(time * 0.16) }
+const GLOBE: f32 = 1.12
+
+/// Shortlinks: a globe of land, with clicks arcing between a link and its readers.
+priv fn shortlinks(s: Seed, time: f32) -> Mark {
+    let spin = globe_spin(time)
+    if s.a < 0.68 {
+        let p = s.land.point(spin)
+        return Mark { at: p.scale(GLOBE * (1.0 + 0.012 * s.d)), glow: mix(0.10, 0.8, smooth(p.z * 2.2 + 0.4)) }
+    }
+    if s.a < 0.78 {
+        // Lines of latitude and longitude.
+        let (k, f) = split(s.b, 14.0)
+        let place = if k < 5 { Spherical { lon: s.c * std.f32.TAU, lat: (k.to_f32() - 2.0) * 0.5236 } }
+            else { Spherical { lon: (k - 5).to_f32() / 9.0 * std.f32.TAU, lat: (s.c - 0.5) * std.f32.PI } }
+        let p = place.point(spin)
+        return Mark { at: p.scale(GLOBE * 0.995), glow: mix(0.05, 0.36, smooth(p.z * 2.0 + 0.3)) }
+    }
+    let (k, f) = split((s.a - 0.78) / 0.22, 8.0)
+    if s.d < 0.14 {
+        // Each arrival spreads a ring.
+        let ring = std.f32.fract(time * 0.32 + k.to_f32() * 0.37)
+        let city = city_point(k + 1, spin)
+        let side = v3(0.0, 1.0, 0.0).cross(city).unit()
+        let (sn, c) = std.f32.sin_cos(s.b * std.f32.TAU)
+        let at = city.scale(1.01).add(side.scale(c * ring * 0.13)).add(city.cross(side).scale(sn * ring * 0.13))
+        return Mark { at: at.scale(GLOBE), glow: 1.3 * (1.0 - ring), tint: 1.0, cut: ring < 0.03 }
+    }
+    let head = std.f32.fract(time * 0.32 + k.to_f32() * 0.37)
+    let behind = head * 1.35 - s.b
+    let comet = if behind > 0.0 { std.f32.exp(behind * -5.0) } else { 0.0 }
+    let at = link_point(k, s.b, spin).scale(GLOBE).add(sphere(s.c, s.d).scale(0.009))
+    Mark { at, glow: 0.22 + 2.0 * comet, tint: 1.0 }
+}
+
+/// How a fluttering page bends.
+priv fn flutter(p: V3, time: f32) -> V3 {
+    let wave = 0.09 * std.f32.sin(p.x * 2.4 + time * 1.2) + 0.055 * std.f32.sin(p.y * 2.9 - time * 0.9)
+    turned(v3(p.x, p.y, wave), -0.24, 0.035)
+}
+
+/// Cipher News: two feeds stream into one front page, with the moose in its lead picture.
+priv fn news(s: Seed, kind: f32, rest: V3, time: f32) -> Mark {
+    let pictured = kind == ANTLER || (kind == SKIN && s.a < 0.42)
+    if pictured {
+        // Rounding to a grid prints the picture in halftone.
+        let grid: f32 = 0.0165
+        let x = (rest.x - 0.35) * -0.29 - 0.08
+        let y = (rest.y - 1.4) * 0.29 + 0.08
+        let dots = v3(std.f32.floor(x / grid + 0.5) * grid, std.f32.floor(y / grid + 0.5) * grid, 0.004)
+        return Mark { at: flutter(dots, time), glow: 0.32 }
+    }
+    if s.b < 0.3 {
+        let (feed, f) = split(s.c, 2.0)
+        let side: f32 = if feed == 0 { -1.0 } else { 1.0 }
+        let t = std.f32.fract(s.d + time * 0.12)
+        let (sn, c) = std.f32.sin_cos(t * 7.0 + f * 0.9 + side + time * 0.4)
+        let wide = 0.34 * (1.0 - t) + 0.03
+        let start = v3(side * 1.75, side * -0.55 + 0.5, 0.5)
+        let end = flutter(v3(side * 0.5, 0.15 - (f - 0.5) * 1.4, 0.0), time)
+        let at = start.toward(end, smooth(t)).add(v3(0.0, sn * wide, c * wide))
+        return Mark { at, glow: 0.8 * smooth(t * 8.0) * smooth((1.0 - t) * 5.0), tint: if feed == 0 { 1.0 } else { 0.0 }, cut: t < 0.012 }
+    }
+    let part = (s.b - 0.3) / 0.7
+    if part < 0.26 {
+        let title: str = "CIPHERNEWS"
+        let (i, f) = split(part / 0.26, 10.0)
+        let q = letter_point(title.byte(i), f, s.c)
+        let x = -0.60 + i.to_f32() * 0.112 + (if i > 5 { 0.075 } else { 0.0 })
+        return Mark { at: flutter(v3(x + q.x * 0.075 + s.d * 0.007, 0.77 + q.y * 0.135, 0.004), time), glow: 0.9 }
+    }
+    if part < 0.42 {
+        // Rules under the title and around the picture, and the page's edge.
+        let (k, f) = split((part - 0.26) / 0.16, 6.0)
+        let u = s.c - 0.5
+        let p = match k {
+            0 => v3(u * 1.24, 0.715, 0.0)
+            1 => v3(u * 1.24, -0.355, 0.0)
+            2 => v3(u * 1.36, 0.98, 0.0)
+            3 => v3(u * 1.36, -0.98, 0.0)
+            4 => v3(0.68, u * 1.96, 0.0)
+            _ => v3(-0.68, u * 1.96, 0.0)
+        }
+        return Mark { at: flutter(p, time), glow: 0.7 }
+    }
+    let (column, f) = split((part - 0.42) / 0.58, 3.0)
+    let (line, g) = split(f, 9.0)
+    let long = 0.29 + 0.085 * noise(column * 9 + line, 91)
+    Mark { at: flutter(v3(-0.62 + column.to_f32() * 0.43 + s.c * long, -0.42 - line.to_f32() * 0.058 + g * 0.008, 0.0), time), glow: 0.55 }
+}
+
+const PHRASE: str = "PIECEOFCAKE"
+
+priv fn guessed(time: f32) -> f32 { std.f32.fract(time * 0.055 + 0.15) * 1.3 }
+
+/// LIVE Hangman: letters rise from the chat until the phrase is solved.
+priv fn hangman(s: Seed, time: f32) -> Mark {
+    let (i, f) = split(s.a, 11.0)
+    let line: f32 = if i < 5 { 0.0 } else if i < 7 { 1.0 } else { 2.0 }
+    let col: f32 = if i < 5 { i.to_f32() - 2.0 } else if i < 7 { i.to_f32() - 5.5 } else { i.to_f32() - 8.5 }
+    let corner = v3(col * 0.45 - 0.2, 0.52 - line * 0.72, 0.1 * std.f32.sin(time * 0.5 + col))
+    if s.d < 0.07 { return Mark { at: corner.add(v3(s.b * 0.33 - 0.01, -0.07 + s.c * 0.01, 0.0)), glow: 0.8 } }
+    let phase = guessed(time)
+    // The same letter is found everywhere at once.
+    let turn = 0.06 + 0.84 * noise(PHRASE.byte(i).to_u64(), 95)
+    if s.d < 0.8 && phase > turn && phase < 1.24 {
+        let q = letter_point(PHRASE.byte(i), s.b, s.c)
+        let out = sphere(std.f32.fract(s.d * 37.0), f).scale(0.017)
+        let fresh = smooth(1.0 - (phase - turn) * 9.0)
+        let won: f32 = if phase > 1.0 { 0.5 + 0.5 * std.f32.sin(time * 7.0 - i.to_f32() * 0.7) } else { 0.0 }
+        return Mark { at: corner.add(v3(q.x * 0.31, q.y * 0.45, 0.0)).add(out), glow: 0.5 + 0.9 * fresh + 0.4 * won, tint: std.f32.max(fresh, won) }
+    }
+    // Until then, its particles rise as messages in the chat.
+    let (bubble, g) = split(std.f32.fract(s.d * 13.0 + f), BUBBLES)
+    let n = bubble.to_f32()
+    let t = std.f32.fract(n / BUBBLES + time * 0.055)
+    let wide = 0.11 + 0.05 * noise(bubble, 97)
+    let u = s.c * 2.0 - 1.0
+    let p = if s.b < 0.26 { v3(u * wide, 0.062, 0.0) }
+        else if s.b < 0.52 { v3(u * wide, -0.062, 0.0) }
+        else if s.b < 0.64 { v3(if g < 0.5 { wide } else { 0.0 - wide }, u * 0.062, 0.0) }
+        else if s.b < 0.72 { v3(0.02 - wide - 0.035 * s.c, -0.062 - 0.045 * s.c * (if g < 0.5 { 1.0 } else { 0.35 }), 0.0) }
+        else { v3((s.c * (if g < 0.5 { 1.5 } else { 1.0 }) - 0.8) * wide, if g < 0.5 { 0.02 } else { -0.02 }, 0.0) }
+    let at = chat_at(bubble, t).add(p)
+    Mark { at, glow: 0.62 * smooth(t * 7.0) * smooth((1.0 - t) * 6.0), tint: if bubble % 3 == 0 { 0.9 } else { 0.0 }, cut: t < 0.004 }
+}
+
+const BUBBLES: f32 = 9.0
+priv fn chat_at(bubble: u64, t: f32) -> V3 {
+    v3(1.3 + 0.09 * (noise(bubble, 98) - 0.5) + 0.02 * std.f32.sin(t * 9.0), -1.12 + 2.12 * t, 0.1 * noise(bubble, 99))
+}
+
+/// The vault's lock, and how far through one password's trip the vault is, from 0 to 1.
+const LOCK: V3 = V3 { x: -0.1, y: -0.28, z: 0.0 }
+const DOTS: u64 = 8
+priv fn sealing(time: f32) -> f32 { std.f32.fract(time * 0.09 + 0.05) }
+priv fn keyhole() -> V3 { LOCK.add(v3(0.0, 0.06, 0.02)) }
+/// A block of the sealed vault, in a grid 6 wide and 5 high to the lock's right.
+priv fn block_at(col: u64, row: u64) -> V3 { v3(0.58 + col.to_f32() * 0.15, 0.3 - row.to_f32() * 0.15, 0.05 * noise(col * 5 + row, 103)) }
+
+/// Secure Password Manager: a masked password goes into the vault's lock and comes
+/// out as sealed blocks, and the shackle lifts as each one is sealed.
+priv fn vault(s: Seed, time: f32) -> Mark {
+    let phase = sealing(time)
+    let open = smooth((phase - 0.78) / 0.05) * smooth((0.97 - phase) / 0.06)
+    if s.a < 0.16 {
+        // The lock's body: its edge.
+        let (side, t) = split(s.b, 4.0)
+        let u = t - 0.5
+        let p = match side {
+            0 => v3(u * 0.78, 0.31, 0.0)
+            1 => v3(u * 0.78, -0.31, 0.0)
+            2 => v3(0.39, u * 0.62, 0.0)
+            _ => v3(-0.39, u * 0.62, 0.0)
+        }
+        return Mark { at: LOCK.add(p).add(sphere(s.c, s.d).scale(0.007)), glow: 0.9 }
+    }
+    if s.a < 0.25 {
+        // Its face, faint and a little deep.
+        return Mark { at: LOCK.add(v3((s.b - 0.5) * 0.74, (s.c - 0.5) * 0.58, -0.015 - 0.05 * s.d)), glow: 0.16 }
+    }
+    if s.a < 0.37 {
+        // The shackle: an arch on two legs. The left leg leaves the body as it opens.
+        let lift = 0.17 * open
+        let tube = sphere(s.c, s.d).scale(0.02 * std.f32.cbrt(s.d))
+        if s.b < 0.55 {
+            let (sn, c) = std.f32.sin_cos(s.b / 0.55 * std.f32.PI)
+            return Mark { at: LOCK.add(v3(c * 0.24, 0.53 + lift + sn * 0.24, 0.0)).add(tube), glow: 0.85 }
+        }
+        let left = s.b < 0.78
+        let x: f32 = if left { -0.24 } else { 0.24 }
+        let along = if left { (s.b - 0.55) / 0.23 } else { (s.b - 0.78) / 0.22 }
+        return Mark { at: LOCK.add(v3(x, 0.31 + along * 0.22 + lift, 0.0)).add(tube), glow: 0.85 }
+    }
+    if s.a < 0.43 {
+        // The keyhole glows with the heartbeat.
+        let at = if s.b < 0.6 {
+            let (sn, c) = std.f32.sin_cos(s.c * std.f32.TAU)
+            keyhole().add(v3(c * 0.06, sn * 0.06, 0.0))
+        } else {
+            keyhole().add(v3((s.c - 0.5) * 0.05 * (1.0 + s.d), -0.05 - 0.15 * s.d, 0.0))
+        }
+        return Mark { at, glow: 0.8 + 1.4 * heartbeat(time), tint: 1.0 }
+    }
+    if s.a < 0.6 {
+        // The password, masked: dots appear one by one, then slide into the keyhole.
+        let (k, f) = split((s.a - 0.43) / 0.17, DOTS.to_f32())
+        let typed = smooth((phase - 0.04 - k.to_f32() * 0.05) / 0.02)
+        let into = smooth((phase - 0.5) / 0.28)
+        // A field above the lock, clear of the project's words.
+        let start = v3(-0.5 + k.to_f32() * 0.115, 0.82, 0.12)
+        let middle = start.toward(keyhole(), into)
+        let size = 0.034 * (1.0 - 0.8 * into)
+        let (sn, c) = std.f32.sin_cos(s.b * std.f32.TAU)
+        let r = std.f32.sqrt(s.c) * size
+        let gone = smooth((into - 0.85) / 0.15)
+        return Mark { at: middle.add(v3(c * r, sn * r, 0.0)), glow: 0.95 * typed * (1.0 - gone), tint: into, cut: phase < 0.01 }
+    }
+    // The sealed vault: each password fills a new row of blocks, which glows red, then cools.
+    let (cell, f) = split((s.a - 0.6) / 0.4, 30.0)
+    let col = cell % 6
+    let row = cell / 6
+    let cycle = (time * 0.09 + 0.05).to_u64()
+    let fresh: f32 = if row == cycle % 5 { smooth((phase - 0.8) / 0.05) * (1.0 - 0.6 * smooth((phase - 0.9) / 0.1)) } else { 0.0 }
+    let filled = noise(cell * 7 + cycle, 107) < 0.4
+    let p = if filled && s.d < 0.5 { v3((s.b - 0.5) * 0.1, (s.c - 0.5) * 0.1, 0.0) } else {
+        let (side, t) = split(s.b, 4.0)
+        let u = (t - 0.5) * 0.1
+        match side {
+            0 => v3(u, 0.05, 0.0)
+            1 => v3(u, -0.05, 0.0)
+            2 => v3(0.05, u, 0.0)
+            _ => v3(-0.05, u, 0.0)
+        }
+    }
+    Mark { at: block_at(col, row).add(p), glow: 0.34 + 1.3 * fresh, tint: fresh }
+}
+
+const HEARTS: u64 = 15
+const PHONE: V3 = V3 { x: -0.5, y: 0.0, z: 0.0 }
+const LIKE: V3 = V3 { x: -0.2, y: -0.66, z: 0.04 }
+/// A point on a heart 1 wide, picked by a number from 0 to 1 around its edge.
+priv fn heart_point(t: f32) -> V3 {
+    let a = t * std.f32.TAU
+    let s = std.f32.sin(a)
+    let y = 13.0 * std.f32.cos(a) - 5.0 * std.f32.cos(a * 2.0) - 2.0 * std.f32.cos(a * 3.0) - std.f32.cos(a * 4.0)
+    v3(s * s * s / 2.0, (y + 2.5) / 32.0, 0.0)
+}
+/// How full today's goal is, from 0 to 1.
+priv fn goal_at(time: f32) -> f32 { clamp01(std.f32.fract(time * 0.05 + 0.3) * 1.15) }
+
+/// TikTok LIVE Auto Liker: hearts rise from a LIVE stream's like button in paced
+/// batches, and a daily goal fills beside it.
+priv fn liker(s: Seed, time: f32) -> Mark {
+    if s.a < 0.15 {
+        // The phone: its edge and a speaker slot.
+        if s.d < 0.06 { return Mark { at: PHONE.add(v3((s.b - 0.5) * 0.16, 0.8, 0.0)), glow: 0.6 } }
+        let (side, t) = split(s.b, 4.0)
+        let u = t - 0.5
+        let p = match side {
+            0 => v3(u * 0.86, 0.88, 0.0)
+            1 => v3(u * 0.86, -0.88, 0.0)
+            2 => v3(0.43, u * 1.76, 0.0)
+            _ => v3(-0.43, u * 1.76, 0.0)
+        }
+        return Mark { at: PHONE.add(p).add(sphere(s.c, s.d).scale(0.006)), glow: 0.8 }
+    }
+    if s.a < 0.22 {
+        // The stream on its screen, faint, with a red LIVE badge in its corner.
+        if s.d < 0.25 { return Mark { at: PHONE.add(v3(-0.29 + s.b * 0.16, 0.66 + s.c * 0.06, 0.004)), glow: 0.9, tint: 1.0 } }
+        return Mark { at: PHONE.add(v3((s.b - 0.5) * 0.8, (s.c - 0.5) * 1.6, -0.02 - 0.04 * s.d)), glow: 0.12 }
+    }
+    if s.a < 0.29 {
+        // The like button beats with the heart.
+        let size = 0.13 * (1.0 + 0.12 * heartbeat(time))
+        return Mark { at: LIKE.add(heart_point(s.b).scale(size)).add(sphere(s.c, s.d).scale(0.004)), glow: 1.0 + 0.8 * heartbeat(time), tint: 1.0 }
+    }
+    if s.a < 0.85 {
+        // Hearts rise in batches of five, each at its own pace.
+        let (k, f) = split((s.a - 0.29) / 0.56, HEARTS.to_f32())
+        let batch = (k / 5).to_f32()
+        let t = std.f32.fract(time * 0.21 + batch * 0.33 + (k % 5).to_f32() * 0.035 + 0.08 * noise(k, 101))
+        let drift = 0.45 * t + 0.08 * std.f32.sin(time * 1.6 + k.to_f32() * 1.9) * t
+        let middle = LIKE.add(v3(drift + 0.1 * (noise(k, 102) - 0.5), t * 1.55, 0.18 * t))
+        let size = 0.06 + 0.08 * t
+        let edge = heart_point(s.b).scale(size)
+        let p = if s.c < 0.3 { edge.scale(std.f32.sqrt(s.d)) } else { edge }
+        let red = k % 4 != 0
+        return Mark { at: middle.add(p), glow: (if red { 1.05 } else { 0.8 }) * smooth(t * 10.0) * smooth((1.0 - t) * 3.5), tint: if red { 1.0 } else { 0.0 }, cut: t < 0.012 }
+    }
+    // Today's goal: a bar that fills, then flashes when it is reached.
+    let full = goal_at(time)
+    let done: f32 = if full >= 1.0 { 0.5 + 0.5 * std.f32.sin(time * 9.0) } else { 0.0 }
+    if s.b < 0.4 {
+        let (side, t) = split(s.b / 0.4, 4.0)
+        let p = match side {
+            0 => v3(1.06, -0.8 + t * 1.6, 0.0)
+            1 => v3(1.26, -0.8 + t * 1.6, 0.0)
+            2 => v3(1.06 + t * 0.2, 0.8, 0.0)
+            _ => v3(1.06 + t * 0.2, -0.8, 0.0)
+        }
+        return Mark { at: p, glow: 0.55 + 0.6 * done }
+    }
+    let y = -0.78 + s.c * 1.56 * full
+    Mark { at: v3(1.09 + s.d * 0.14, y, 0.0), glow: 0.75 + 0.8 * done, tint: 1.0 }
+}
+
+/// The two places that a project's notes point to.
+pub fn form_anchor(form: u64, i: u64, time: f32) -> V3 {
+    match form {
+        1 => if i == 0 { agent_at(0, time).add(v3(0.1, 0.09, 0.0)) } else { v3(0.28, -0.2, 0.02) }
+        2 => if i == 0 { v3(1.15, 0.86, 0.0) } else { v3(1.2, -0.72, 0.0) }
+        3 => {
+            let (round, lit) = answering(time)
+            if i == 0 { QUESTION.add(v3(0.07, 0.0, 0.0)) } else { passage_at(answer_page(round, 3), lit).add(v3(0.12, 0.0, 0.0)) }
+        }
+        4 => if i == 0 { candidate_at(1.0, 1.0) } else { candidate_at(0.8, 0.28) }
+        5 => if i == 0 { city_point(1, globe_spin(time)).scale(GLOBE) } else { city_point(2, globe_spin(time)).scale(GLOBE) }
+        6 => if i == 0 { v3(1.45, 0.05, 0.3) } else { flutter(v3(0.6, -0.6, 0.0), time) }
+        7 => if i == 0 { v3(1.4, 0.45, 0.05) } else { v3(0.9, -0.86, 0.0) }
+        8 => if i == 0 { v3(0.36, 0.86, 0.12) } else { block_at(5, 0).add(v3(0.05, 0.05, 0.0)) }
+        _ => if i == 0 { LIKE.add(v3(0.35, 1.0, 0.1)) } else { v3(1.26, -0.78 + 1.56 * goal_at(time), 0.0) }
+    }
+}

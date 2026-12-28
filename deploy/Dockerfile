@@ -1,5 +1,5 @@
-# The moosecodes.net web image: the built site in site/ (from the Blood project,
-# copied in by scripts/sync-site.sh), served by Caddy as an unprivileged user.
+# The moosecodes.net web image: site/, built from organism/ (the Blood source) by
+# scripts/build-site.sh in CI, served by Caddy as an unprivileged user.
 # Nothing is compiled here. Built from the repo root by deploy/compose.production.yaml.
 #
 # REGISTRY is where the base image comes from: Docker Hub by default (the droplet),

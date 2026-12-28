@@ -4,9 +4,11 @@
 #   deploy/deploy.sh            # deploy HEAD
 #   deploy/deploy.sh v0.1.0     # deploy a tag (the usual case)
 #
-# Uploads `git archive` of the ref to the deploy user's home over the `yesterbox`
-# SSH alias (override with DEPLOY_HOST), then runs deploy/remote-deploy.sh with
-# sudo. You'll be asked for the deploy user's sudo password once.
+# Builds the site from the ref's organism/ (needs Blood, Clang and wasm-ld), uploads
+# `git archive` of the ref plus that build (scripts/pack-release.sh) to the deploy
+# user's home over the `yesterbox` SSH alias (override with DEPLOY_HOST), then runs
+# deploy/remote-deploy.sh with sudo. You'll be asked for the deploy user's sudo
+# password once.
 #
 # Normally you don't need this: pushing a vX.Y.Z tag deploys from GitHub Actions
 # (docs/DEPLOYMENT.md).
@@ -32,7 +34,12 @@ fi
 
 echo "Uploading $NAME to $HOST"
 ssh "$HOST" "mkdir -p $UPLOADS && chmod 700 $UPLOADS"
-git archive --format=tar.gz "$REF" | ssh "$HOST" "cat > $UPLOADS/$NAME.tar.gz"
+EXPORT="$(mktemp -d)"
+trap 'rm -rf "$EXPORT"' EXIT
+git archive "$REF" | tar -x -C "$EXPORT"
+echo "Building the site from $REF's organism/"
+(cd "$EXPORT/organism" && ./build.sh >/dev/null)
+scripts/pack-release.sh "$REF" "$EXPORT/organism/dist" | ssh "$HOST" "cat > $UPLOADS/$NAME.tar.gz"
 git show "$REF:deploy/remote-deploy.sh" | ssh "$HOST" "cat > $UPLOADS/remote-deploy.sh"
 
 echo "Running the deploy on $HOST (sudo password needed)"

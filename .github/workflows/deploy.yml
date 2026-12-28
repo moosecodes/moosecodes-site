@@ -51,6 +51,12 @@ jobs:
           echo "name=$TAG-$SHA" >> "$GITHUB_OUTPUT"
           echo "Deploying $TAG-$SHA"
 
+      # The site CI built from the tagged commit's organism/ (ci.yml, job organism).
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
+
       - name: Ship it
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -64,8 +70,9 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           # The key's forced command on the server accepts only a release name, plus the
-          # archive on stdin, and runs that release's deploy/remote-deploy.sh.
-          git archive --format=tar.gz "$TAG" |
+          # archive on stdin, and runs that release's deploy/remote-deploy.sh. The archive
+          # is the tag's files plus the site built from them (scripts/pack-release.sh).
+          scripts/pack-release.sh "$TAG" "$RUNNER_TEMP/site" |
             ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
                 -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "$NAME"
 

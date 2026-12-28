@@ -1,7 +1,7 @@
 # Deploying moosecodes.net
 
-The site is the static build in `site/` (from the Blood project, copied in by
-`scripts/sync-site.sh`), served by one small, locked-down Caddy container
+The site is `site/`, built from `organism/` (Blood compiled to WebAssembly) by CI for
+every release, served by one small, locked-down Caddy container
 on the `yesterbox-prod-01` droplet. It deploys the same way as the other apps:
 **push a `vX.Y.Z` tag and GitHub Actions does the rest.**
 
@@ -104,9 +104,11 @@ git push origin v0.1.0
 
 The **Deploy** workflow then:
 
-1. Runs the full CI on the tagged commit.
+1. Runs the full CI on the tagged commit, which includes building the site from
+   `organism/` with Blood (the `site` artifact).
 2. Checks the tag is `vX.Y.Z`, exists, and its commit is on `main`.
-3. Streams `git archive` of the tag over SSH to the CI wrapper, with the release
+3. Streams the tag's files plus that build (`scripts/pack-release.sh`) over SSH to
+   the CI wrapper, with the release
    name `vX.Y.Z-<short sha>` as the only argument. The wrapper takes the lock,
    unpacks the archive in a root-owned temp dir and runs that release's
    `deploy/remote-deploy.sh`.
@@ -142,8 +144,9 @@ deploy/deploy.sh v0.1.0    # a tag (same release name CI would use)
 deploy/deploy.sh           # HEAD (uncommitted changes are not included)
 ```
 
-It uploads `git archive` of the ref to `~/moosecodes-uploads` over the `yesterbox`
-alias (set `DEPLOY_HOST` to use another) and runs `remote-deploy.sh` with sudo.
+It builds the ref's site from `organism/` (so it needs Blood, Clang and `wasm-ld`
+locally), uploads the ref's files plus that build to `~/moosecodes-uploads` over the
+`yesterbox` alias (set `DEPLOY_HOST` to use another) and runs `remote-deploy.sh` with sudo.
 
 ## Checking on it
 
