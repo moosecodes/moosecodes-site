@@ -7,3 +7,5 @@ test-results
 *.log
 .env
 .env.*
+# The Blood source: the image copies only the built site/
+organism

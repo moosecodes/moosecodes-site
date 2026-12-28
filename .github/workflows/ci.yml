@@ -26,13 +26,42 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  site:
-    name: Site (the organism under the production CSP, axe, links)
+  organism:
+    name: Organism (Blood tests, check, lint and build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/blood
+      - name: Test, check and lint the Blood source
+        working-directory: organism
+        run: |
+          blood test
+          blood check
+          blood lint
+      - name: Build the site into site/
+        run: scripts/build-site.sh
+      # The site and image jobs, and the Deploy workflow, use this build.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: site/
+          if-no-files-found: error
+          retention-days: 14
+
+  site:
+    name: Site (the organism under the production CSP, axe, links)
+    needs: organism
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -54,7 +83,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
-      - run: shellcheck deploy/deploy.sh deploy/remote-deploy.sh deploy/ci/moosecodes-ci-deploy deploy/ci/install-ci-access.sh deploy/ci/remote-install-ci.sh deploy/tests/*.sh .github/actions/base-images/pull.sh
+      - run: shellcheck deploy/deploy.sh deploy/remote-deploy.sh deploy/ci/moosecodes-ci-deploy deploy/ci/install-ci-access.sh deploy/ci/remote-install-ci.sh deploy/tests/*.sh .github/actions/base-images/pull.sh scripts/*.sh organism/build.sh
       - uses: ./.github/actions/base-images
         with:
           images: debian:stable-slim
@@ -63,6 +92,7 @@ jobs:
 
   image:
     name: Docker image and Caddy config
+    needs: organism
     runs-on: ubuntu-latest
     env:
       MOOSECODES_VERSION: v0.0.0-ci
@@ -70,6 +100,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
       - uses: ./.github/actions/base-images
         with:
           images: caddy:2.10.2-alpine
