@@ -1,4 +1,4 @@
-namespace moosecodes.site
+namespace moosecodes.matrix_site
 
 pub struct Figure { pub value: str, pub label: str }
 

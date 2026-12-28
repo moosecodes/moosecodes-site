@@ -1,4 +1,4 @@
-namespace moosecodes.city
+namespace moosecodes.matrix
 
 /// The camera's stops: the opening view, one per billboard, and the lake.
 pub const STOPS: u64 = 9

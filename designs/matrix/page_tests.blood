@@ -1,4 +1,4 @@
-namespace moosecodes.site
+namespace moosecodes.matrix_site
 
 test "text is escaped" {
     assert escape("a & <b> 'c' \"d\"") == "a &amp; &lt;b&gt; &#39;c&#39; &quot;d&quot;"
@@ -6,8 +6,8 @@ test "text is escaped" {
 
 test "the page has one scroll stop for each camera stop" {
     let stops = render().split(" data-stop").len() - 1
-    assert stops == moosecodes.city.STOPS
-    assert tour().len() == moosecodes.city.BOARD_COUNT
+    assert stops == moosecodes.matrix.STOPS
+    assert tour().len() == moosecodes.matrix.BOARD_COUNT
 }
 
 test "every project is on the page with working links and a picture" {

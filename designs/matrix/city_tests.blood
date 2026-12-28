@@ -1,4 +1,4 @@
-namespace moosecodes.city
+namespace moosecodes.matrix
 
 /// Where a world point lands on screen, from -1 to 1 each way.
 priv fn project(s: Shot, aspect: f32, p: V3) -> (f32, f32) {

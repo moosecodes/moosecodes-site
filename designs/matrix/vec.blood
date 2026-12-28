@@ -1,4 +1,4 @@
-namespace moosecodes.city
+namespace moosecodes.matrix
 
 /// A point or direction. `y` is up and the sun sets toward negative `z`.
 @derive(Copy)

@@ -1,8 +1,7 @@
 Package {
-    name: "moosecodes"
+    name: "moosecodes-city"
     version: "0.2.0"
     entry: "moosecodes.city.root"
     caps: [.Stdio]
     ffi: Ffi { symbols: ["city_*"] }
-    toolchain: "0.0.26"
 }

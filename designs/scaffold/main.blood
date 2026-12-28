@@ -1,4 +1,4 @@
-namespace moosecodes
+namespace moosecodes.scaffold
 
 const HEADING: str = "Moosecodes"
 

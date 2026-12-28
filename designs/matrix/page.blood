@@ -1,4 +1,4 @@
-namespace moosecodes.site
+namespace moosecodes.matrix_site
 
 /// Escapes text for HTML content and quoted attributes.
 pub fn escape(text: str) -> str {

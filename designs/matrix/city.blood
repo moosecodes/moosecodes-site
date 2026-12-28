@@ -1,4 +1,4 @@
-namespace moosecodes.city
+namespace moosecodes.matrix
 
 const COLS: u64 = 44
 const ROWS: u64 = 38

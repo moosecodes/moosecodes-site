@@ -4,6 +4,6 @@ set -eu
 cd "$(dirname "$0")"
 rm -rf dist
 mkdir -p dist
-blood build moosecodes.root --emit cdylib --target wasm32-unknown-unknown -o dist/app.wasm
+blood build moosecodes.scaffold.root --emit cdylib --target wasm32-unknown-unknown -o dist/app.wasm
 cp -R web/. dist/
 echo "Built dist/"
