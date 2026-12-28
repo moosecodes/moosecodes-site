@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   site:
-    name: Site (types, lint, data and link checks, build, accessibility)
+    name: Site (the organism under the production CSP, axe, links)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,13 +36,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test # data file: URLs well-formed, images exist
-      - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:a11y # axe in every theme and mode, production CSP, built-page link check
-      - run: npm run test:site # the live site (site/): starts under the production CSP, axe, links
+      - run: npm test # site/ starts under the production CSP; reduced motion, axe, links
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

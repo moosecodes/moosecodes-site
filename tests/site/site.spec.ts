@@ -4,7 +4,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { productionCsp } from '../e2e/helpers';
+import { productionCsp } from './helpers';
 
 const csp = productionCsp();
 

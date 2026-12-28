@@ -102,10 +102,10 @@ sequenceDiagram
     Dev->>GH: git push origin v0.2.0
     par Full CI on the tagged commit
         Note over GH: the live site under the production CSP,<br/>axe and link checks
+    and
         Note over GH: shellcheck + deploy-script harnesses
+    and
         Note over GH: build and start the locked-down container,<br/>check headers and the .wasm MIME type
-    and Release checks
-        Note over GH: no placeholder text
     end
     Note over GH: tag is vX.Y.Z and its commit is on main
     GH->>W: ssh with git archive on stdin<br/>(the only argument is the release name)
@@ -186,7 +186,7 @@ CI runs everything below on every push. The Deploy workflow runs it all again on
 
 | Check | What it proves |
 | --- | --- |
-| The live site under the production CSP (`npm run test:site`) | `site/` starts in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`: the module compiles, particles move, and there are zero violations and zero console errors. |
+| The live site under the production CSP (`npm test`) | `site/` starts in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`: the module compiles, particles move, and there are zero violations and zero console errors. |
 | Reduced motion | The finished form is shown without moving, and the replay button is hidden. |
 | axe | No WCAG 2.2 A or AA violations on the page. |
 | Links | Every local file the page uses loads, every in-page link has a target, and every external link is `https`. |
@@ -200,8 +200,8 @@ CI runs everything below on every push. The Deploy workflow runs it all again on
 ```bash
 cd ~/Developer/Blood\ Lang/Moosecodes.net && ./build.sh   # in the Blood project
 cd - && scripts/sync-site.sh                               # copy the build into site/
-npm run test:site                                          # check it under the production CSP
-python3 -m http.server 8000 -d site                        # or view it at http://localhost:8000
+npm ci && npm test                                         # check it under the production CSP
+npm run serve                                              # or view it at http://localhost:8000
 ```
 
 Commit `site/`, push, and tag a release. To run the production container locally:
@@ -225,7 +225,6 @@ deploy/
   ci/                                              the forced-command wrapper and its installer
   tests/                                           harnesses for the deploy scripts
 docs/DEPLOYMENT.md                                 first-time setup, rollback, operations
-src/, tests/e2e/, tests/*.test.ts                  the previous site (Astro, four themes), kept but not deployed
 ```
 
 ## Design decisions
@@ -239,4 +238,16 @@ src/, tests/e2e/, tests/*.test.ts                  the previous site (Astro, fou
 | **Headers set in the app container, not at the edge** | The policy is versioned with the site it protects, and the browser tests read it straight from `deploy/Caddyfile`. A change to either is tested against the other. |
 | **Releases are immutable images** | Rollback is starting an older image, which takes seconds. No migration or data to reconcile. |
 
-Operational details (first-time setup, rolling back, manual deploys) are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The previous Astro site's last release is `v0.1.20`.
+Operational details (first-time setup, rolling back, manual deploys) are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## The previous site: the `matrix` branch
+
+The site before The Organism, an Astro build with four themes (the neon terminal one live), lives on the `matrix` branch, exactly as it was at its last release, `v0.1.20`. To preview it:
+
+```bash
+git switch matrix
+npm ci            # its own dependencies (Astro); run it again after switching back
+npm run dev       # http://localhost:4321, with a theme switcher in the corner
+```
+
+`git switch main && npm ci` comes back. Releases deploy only from `main`.

@@ -94,12 +94,6 @@ It replaces only the `authorized_keys` line ending in `moosecodes-github-actions
 Compete's `compete-github-actions` key and your own keys are left alone.
 Re-run it any time to rotate the key.
 
-### 4. Fill in the placeholders
-
-The Deploy workflow refuses to ship while `src/data/site.ts` still has any
-`placeholder(...)` value (your name, role, pitch, bio, contact link). Replace them
-with plain strings, commit and push to `main`.
-
 ## Deploy: push a tag
 
 ```
@@ -110,7 +104,7 @@ git push origin v0.1.0
 
 The **Deploy** workflow then:
 
-1. Runs the full CI on the tagged commit, plus the no-placeholders check.
+1. Runs the full CI on the tagged commit.
 2. Checks the tag is `vX.Y.Z`, exists, and its commit is on `main`.
 3. Streams `git archive` of the tag over SSH to the CI wrapper, with the release
    name `vX.Y.Z-<short sha>` as the only argument. The wrapper takes the lock,
