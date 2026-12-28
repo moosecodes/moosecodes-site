@@ -54,6 +54,8 @@ jobs:
           echo "$BRANCH ($(git rev-parse --short HEAD)) is a $kind site"
       - if: steps.kind.outputs.kind != 'astro'
         uses: ./.github/actions/blood
+        with:
+          package: ${{ steps.kind.outputs.kind == 'organism' && 'branch/organism' || 'branch' }}
       - if: steps.kind.outputs.kind == 'astro'
         uses: actions/setup-node@v7
         with:

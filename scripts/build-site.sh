@@ -4,7 +4,7 @@
 #
 #   scripts/build-site.sh
 #
-# Needs Blood 0.0.25, Clang 16+ and wasm-ld (organism/README.md). CI runs it for
+# Needs Blood 0.0.26 (organism/package.blood pins it), Clang 16+ and wasm-ld. CI runs it for
 # every push and release; site/ is never committed.
 set -euo pipefail
 
