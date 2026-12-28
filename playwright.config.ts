@@ -3,12 +3,14 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 4323;
 
 /**
- * The live site: site/ (built from organism/ by `npm run build`) as the
- * container serves it. The tests add the production Content-Security-Policy from
- * deploy/Caddyfile themselves. WebGL 2 runs on SwiftShader, so CI needs no GPU.
+ * The built site, dist/ (./build.sh), served as files. The tests add the production
+ * Content-Security-Policy from deploy/Caddyfile themselves. WebGL 2 runs on
+ * SwiftShader, so CI needs no GPU.
+ *
+ * tests/shared/: what every branch's design passes. tests/design/: this design's own.
  */
 export default defineConfig({
-  testDir: 'tests/site',
+  testDir: 'tests',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
@@ -19,10 +21,11 @@ export default defineConfig({
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   webServer: {
-    command: `python3 -m http.server ${PORT} --bind 127.0.0.1 --directory site`,
+    // A static server with a deeper connection queue than python's http.server,
+    // which reset connections under the tests' parallel load.
+    command: `python3 tests/serve.py ${PORT} dist`,
     url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: false,
-    stderr: 'ignore', // python's request log
     timeout: 30_000,
   },
 });

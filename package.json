@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "moosecodes.net: The Organism (organism/, Blood compiled to WebAssembly) and the server that serves it",
+  "description": "moosecodes.net: a Blood package compiled to WebAssembly, and the server that serves it",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "build": "scripts/build-site.sh",
+    "build": "./build.sh",
     "test": "playwright test",
-    "serve": "python3 -m http.server 8000 -d site"
+    "serve": "python3 -m http.server 8000 -d dist"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

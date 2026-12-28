@@ -1,7 +1,7 @@
 # Deploying moosecodes.net
 
-The site is `site/`, built from `organism/` (Blood compiled to WebAssembly) by CI for
-every release, served by one small, locked-down Caddy container
+The site is `dist/`, built from the Blood package at the top of the repo (Blood compiled
+to WebAssembly, `./build.sh`) by CI for every release, served by one small, locked-down Caddy container
 on the `yesterbox-prod-01` droplet. It deploys the same way as the other apps:
 **push a `vX.Y.Z` tag and GitHub Actions does the rest.**
 
@@ -28,7 +28,7 @@ Internet ──443──> edge-caddy-1 (/opt/edge, host network)
 
 | File | Runs where | Does |
 |---|---|---|
-| `deploy/Dockerfile` | droplet (build) | Copies `site/`, `404.html` and `robots.txt` into `caddy:2.10.2-alpine` (nothing is compiled) and serves them as uid 65534 on :8080 |
+| `deploy/Dockerfile` | droplet (build) | Copies `dist/`, `404.html` and `robots.txt` into `caddy:2.10.2-alpine` (nothing is compiled) and serves them as uid 65534 on :8080 |
 | `deploy/Caddyfile` | in the container | Headers (CSP, nosniff, Referrer-, Permissions-Policy), cache lifetimes, `/health`, `/version.txt`, 404 page |
 | `deploy/compose.production.yaml` | droplet | Read-only root, `cap_drop: [ALL]`, `no-new-privileges`, 64 MB, rotated logs, `127.0.0.1:8120` only |
 | `deploy/moosecodes.caddy` | edge Caddy | `moosecodes.net` (HSTS, zstd/gzip, proxy) and the `www` redirect |
@@ -104,8 +104,8 @@ git push origin v0.1.0
 
 The **Deploy** workflow then:
 
-1. Runs the full CI on the tagged commit, which includes building the site from
-   `organism/` with Blood (the `site` artifact).
+1. Runs the full CI on the tagged commit, which includes `blood test` and building
+   the site with `./build.sh` (the `dist` artifact).
 2. Checks the tag is `vX.Y.Z`, exists, and its commit is on `main`.
 3. Streams the tag's files plus that build (`scripts/pack-release.sh`) over SSH to
    the CI wrapper, with the release
@@ -130,10 +130,11 @@ On the server, `remote-deploy.sh`:
 ## Roll back
 
 GitHub → **Actions** → **Deploy** → **Run workflow**, and enter an older tag
-(for example `v0.1.3`). A tag from v0.2.2 on (with `organism/`) gets today's CI first,
-which builds its site. Older tags ship as they were released, as `git archive`
-(v0.2.0 and v0.2.1 have `site/` committed; v0.1.x build the Astro site in their own
-Dockerfile); each passed its own CI back then. A tag that was deployed recently still
+(for example `v0.1.3`). Tags with the Blood package at the top get today's CI first,
+which builds their site. Older layouts ship as they were released: v0.2.2 and v0.2.3
+kept the package in `organism/`, so the workflow builds it there with the Blood version
+it pins; v0.2.0 and v0.2.1 have `site/` committed; v0.1.x build the Astro site in their
+own Dockerfile. Each passed its own CI back then. A tag that was deployed recently still
 has its image on the server, so it starts quickly.
 
 From the terminal: `gh workflow run deploy.yml -f tag=v0.1.3 --repo moosecodes/moosecodes-site`.
@@ -147,26 +148,26 @@ deploy/deploy.sh v0.1.0    # a tag (same release name CI would use)
 deploy/deploy.sh           # HEAD (uncommitted changes are not included)
 ```
 
-It builds the ref's site from `organism/` (so it needs Blood, Clang and `wasm-ld`
+It builds the ref's site with `./build.sh` (so it needs Blood, Clang and `wasm-ld`
 locally), uploads the ref's files plus that build to `~/moosecodes-uploads` over the
 `yesterbox` alias (set `DEPLOY_HOST` to use another) and runs `remote-deploy.sh` with sudo.
 
 ## Deploy a branch
 
 GitHub → **Actions** → **Deploy a branch** → **Run workflow**, and enter a branch
-(for example `control-room` or `matrix`). From the terminal:
+(for example `control-room`). From the terminal:
 `gh workflow run deploy-branch.yml -f branch=control-room --repo moosecodes/moosecodes-site`.
 
-The workflow builds the branch's site by its kind: `organism/` (like `main`), a Blood
-package at the top (the design branches) or an Astro site (`matrix`). It checks that
-the site loads under the production CSP with no violations or console errors
-(`tests/branch/`), then packs it with **main's** deploy setup (Dockerfile, Caddyfile,
-scripts) and deploys it like a release, with the health check and rollback. Only the
-site comes from the branch.
+Every design branch has `main`'s layout: the Blood package at the top, with the same
+tests and deploy files. So the workflow runs the same CI on the branch (its Blood tests,
+`./build.sh`, then `tests/shared/` and the branch's own `tests/design/` under the
+production CSP), and ships its `dist/` with **main's** deploy setup (Dockerfile,
+Caddyfile, scripts), like a release, with the health check and rollback. A branch whose
+CI fails isn't deployed. `matrix`, the old Astro site, isn't a Blood package and can't
+be deployed this way (roll back to `v0.1.20` instead).
 
-The live `version.txt` reads `<latest tag>-<the branch's commit>`. A branch that fails
-the CSP check isn't deployed: `blood-scaffold`, for one, uses an inline style and a
-`data:` icon. To go back to the latest release, run **Deploy** with its tag.
+The live `version.txt` reads `<latest tag>-<the branch's commit>`. To go back to the
+latest release, run **Deploy** with its tag.
 
 ## Checking on it
 

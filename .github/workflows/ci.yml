@@ -26,33 +26,32 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  organism:
-    name: Organism (Blood tests, check, lint and build)
+  blood:
+    name: Blood (tests, check, lint and build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
       - uses: ./.github/actions/blood
-      - name: Test, check and lint the Blood source
-        working-directory: organism
+      - name: Test, check and lint the Blood package
         run: |
           blood test
           blood check
           blood lint
-      - name: Build the site into site/
-        run: scripts/build-site.sh
-      # The site and image jobs, and the Deploy workflow, use this build.
+      - name: Build the site into dist/
+        run: ./build.sh
+      # The site and image jobs, and the Deploy workflows, use this build.
       - uses: actions/upload-artifact@v7
         with:
-          name: site
-          path: site/
+          name: dist
+          path: dist/
           if-no-files-found: error
           retention-days: 14
 
   site:
-    name: Site (the organism under the production CSP, axe, links)
-    needs: organism
+    name: Site (shared and design checks under the production CSP)
+    needs: blood
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -60,15 +59,15 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@v8
         with:
-          name: site
-          path: site
+          name: dist
+          path: dist
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npm test # site/ starts under the production CSP; reduced motion, axe, links
+      - run: npm test # tests/shared (every design) and tests/design (this one's own)
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -83,7 +82,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
-      - run: shellcheck deploy/deploy.sh deploy/remote-deploy.sh deploy/ci/moosecodes-ci-deploy deploy/ci/install-ci-access.sh deploy/ci/remote-install-ci.sh deploy/tests/*.sh .github/actions/base-images/pull.sh scripts/*.sh organism/build.sh
+      - run: shellcheck deploy/deploy.sh deploy/remote-deploy.sh deploy/ci/moosecodes-ci-deploy deploy/ci/install-ci-access.sh deploy/ci/remote-install-ci.sh deploy/tests/*.sh .github/actions/base-images/pull.sh scripts/*.sh build.sh
       - uses: ./.github/actions/base-images
         with:
           images: debian:stable-slim
@@ -92,7 +91,7 @@ jobs:
 
   image:
     name: Docker image and Caddy config
-    needs: organism
+    needs: blood
     runs-on: ubuntu-latest
     env:
       MOOSECODES_VERSION: v0.0.0-ci
@@ -102,8 +101,8 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@v8
         with:
-          name: site
-          path: site
+          name: dist
+          path: dist
       - uses: ./.github/actions/base-images
         with:
           images: caddy:2.10.2-alpine
@@ -128,9 +127,10 @@ jobs:
             grep -qiF "$h" <<<"$headers" || { echo "::error::missing header: $h"; exit 1; }
           done
           grep -qiF "script-src 'self' 'wasm-unsafe-eval'" <<<"$headers" || { echo "::error::CSP doesn't allow the site's WebAssembly"; exit 1; }
-          # instantiateStreaming needs the WebAssembly MIME type
-          curl -fsS -D - -o /dev/null http://127.0.0.1:8120/organism.wasm | grep -qi "content-type: application/wasm"
-          curl -fsS -D - -o /dev/null http://127.0.0.1:8120/fonts/bodoni-moda.woff2 | grep -qi "cache-control: public, max-age=86400"
+          # instantiateStreaming needs the WebAssembly MIME type, for whichever module the design ships
+          wasm="$(find dist -maxdepth 1 -name '*.wasm' | head -1)"
+          curl -fsS -D - -o /dev/null "http://127.0.0.1:8120/${wasm#dist/}" | grep -qi "content-type: application/wasm"
+          curl -fsS -D - -o /dev/null http://127.0.0.1:8120/favicon.svg | grep -qi "cache-control: public, max-age=86400"
           curl -s http://127.0.0.1:8120/no-such-page | grep -q "Not here"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8120/no-such-page)" = 404
       - name: Container logs

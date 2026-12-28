@@ -1,5 +1,5 @@
-# Caddy inside the moosecodes web container: serves the site from /srv (site/ in the
-# release: the build of organism/, plus deploy/404.html and robots.txt).
+# Caddy inside the moosecodes web container: serves the site from /srv (the Blood
+# package's build, dist/, plus deploy/404.html and robots.txt).
 #
 # TLS and HSTS happen at the droplet's edge Caddy (edge-caddy-1, site
 # block deploy/moosecodes.caddy), which reaches this container through the
