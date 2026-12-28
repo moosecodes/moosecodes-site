@@ -19,6 +19,7 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     viewport: { width: 1440, height: 900 },
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+    screenshot: 'only-on-failure',
   },
   webServer: {
     // A static server with a deeper connection queue than python's http.server,
