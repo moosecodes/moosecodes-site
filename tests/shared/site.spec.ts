@@ -2,11 +2,11 @@
  * The checks every design's page passes, whatever it draws: it loads under the
  * production Content-Security-Policy (read from deploy/Caddyfile) with no violations
  * or console errors, with and without reduced motion; it passes axe; every file and
- * link it uses works; and its theme switch reaches every design. A design's own
+ * link it uses works; and its theme switch, when it is on, reaches every design. A design's own
  * checks go in tests/design/.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { DESIGNS, expect, openWithProductionCsp, test, urlOf } from '../helpers';
+import { DESIGNS, SWITCH, expect, openWithProductionCsp, test, urlOf, urlOfSlug } from '../helpers';
 
 for (const design of DESIGNS) {
   const url = urlOf(design);
@@ -62,7 +62,14 @@ for (const design of DESIGNS) {
       for (const u of external) expect(u, u).toMatch(/^https:\/\//);
     });
 
-    test('the theme switch lists every design, marks this one, and opens the others', async ({ page }) => {
+    if (!SWITCH) {
+      test('has no theme switch, since site/designs.json turns it off', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto(url);
+        await expect(page.locator('nav.mc-switch')).toHaveCount(0);
+        await expect(page.locator('link[href="/switch.css"]')).toHaveCount(0);
+      });
+    } else test('the theme switch lists every design, marks this one, and opens the others', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto(url);
       const switcher = page.locator('nav.mc-switch');
@@ -90,10 +97,10 @@ test('a design without its trailing slash is redirected to it', async ({ request
   }
 });
 
-test('the home page lists every other design, with its summary', async ({ page }) => {
-  await page.goto('/');
+test('the scaffold lists every other design, with its summary', async ({ page }) => {
+  await page.goto(urlOfSlug('scaffold'));
   const listed = await page.locator('ul.designs li').evaluateAll((all) =>
     all.map((li) => ({ href: li.querySelector('a')!.getAttribute('href'), summary: li.querySelector('p')!.textContent })),
   );
-  expect(listed).toEqual(DESIGNS.filter((d) => d.path).map((d) => ({ href: urlOf(d), summary: d.summary })));
+  expect(listed).toEqual(DESIGNS.filter((d) => d.slug !== 'scaffold').map((d) => ({ href: urlOf(d), summary: d.summary })));
 });

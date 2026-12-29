@@ -1,11 +1,15 @@
 import { readFileSync } from 'node:fs';
 
+type Design = { slug: string; path: string; name: string; summary: string };
+const SITE: { switch: boolean; designs: Design[] } = JSON.parse(readFileSync('site/designs.json', 'utf8'));
 /** Every design on the site, in the switch's order (site/designs.json). */
-export const DESIGNS: { slug: string; path: string; name: string; summary: string }[] = JSON.parse(
-  readFileSync('site/designs.json', 'utf8'),
-);
-/** Where a design is served: / for the scaffold, /<path>/ for the others. */
+export const DESIGNS = SITE.designs;
+/** Whether every page carries the theme switch. */
+export const SWITCH = SITE.switch;
+/** Where a design is served: / for the home design (empty path), /<path>/ for the others. */
 export const urlOf = (design: { path: string }) => (design.path ? `/${design.path}/` : '/');
+/** Where the design with this slug is served. */
+export const urlOfSlug = (slug: string) => urlOf(DESIGNS.find((d) => d.slug === slug)!);
 import { test as base, type Page } from '@playwright/test';
 
 /**

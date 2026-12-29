@@ -159,7 +159,7 @@ GitHub → **Actions** → **Deploy a branch** → **Run workflow**, and enter a
 (for example `control-room`). From the terminal:
 `gh workflow run deploy-branch.yml -f branch=control-room --repo moosecodes/moosecodes-site`.
 
-Every design is on `main` now, behind the Theme switch, so this is for a branch with
+Every design is on `main` now, at its own path, so this is for a branch with
 something new: a design branch (one Blood package at the top) or a branch of `main`
 (the workspace). Either has a `./build.sh` that builds `dist/`, so the workflow runs
 the same CI on the branch (its Blood tests,

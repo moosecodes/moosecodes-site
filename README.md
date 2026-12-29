@@ -1,6 +1,6 @@
 # moosecodes.net
 
-**My portfolio site, run like a production service, in six designs that share one Theme switch. Each design is a Blood package compiled to WebAssembly: *The Organism* (80,000 particles that form a moose, then each of my projects), *The Control Room*, *The Soundstage*, *The City* and its Matrix theme, and the plain scaffold they all began from, which is the home page and lists the others. This repo builds them into one site, serves it from a locked-down container behind a strict Content-Security-Policy, and deploys it from a git tag with automatic rollback.**
+**My portfolio site, run like a production service, in six designs. Each design is a Blood package compiled to WebAssembly: *The Organism* (80,000 particles that form a moose, then each of my projects), *The Control Room*, *The Soundstage*, *The City* and its Matrix theme, and the plain scaffold they all began from, which lists the others. The Organism is the home page. This repo builds them into one site, serves it from a locked-down container behind a strict Content-Security-Policy, and deploys it from a git tag with automatic rollback.**
 
 **Live:** [moosecodes.net](https://moosecodes.net)
 
@@ -58,16 +58,16 @@ flowchart LR
 
 ## How the site works
 
-The repo is a Blood workspace: `workspace.blood` makes each folder in `designs/` a member package and pins the Blood release for all of them. Each design is a standard Blood package, with its `.blood` files and tests, `web/` (the HTML, CSS and JavaScript around its WebAssembly) and a `build.sh` that builds it into its own `dist/`. The top-level `build.sh` (`site/assemble.py`) builds every design and assembles one site: the scaffold at `/`, each other design at `/<design>/`, and the Theme switch on every page. `site/designs.json` lists the designs once; the switch and the home page's list are both made from it.
+The repo is a Blood workspace: `workspace.blood` makes each folder in `designs/` a member package and pins the Blood release for all of them. Each design is a standard Blood package, with its `.blood` files and tests, `web/` (the HTML, CSS and JavaScript around its WebAssembly) and a `build.sh` that builds it into its own `dist/`. The top-level `build.sh` (`site/assemble.py`) builds every design and assembles one site: the home design (the one with an empty path, now the Organism) at `/`, each other design at `/<design>/`, and, when `"switch": true`, the Theme switch on every page. `site/designs.json` lists the designs once; the switch and the scaffold's list are both made from it.
 
 | Path | Design | Package |
 | --- | --- | --- |
-| `/` | Scaffold: the site's name, written by Blood, and the list of designs | `designs/scaffold` |
-| `/organism/` | The Organism | `designs/organism` |
+| `/` | The Organism | `designs/organism` |
 | `/control-room/` | The Control Room | `designs/control-room` |
 | `/soundstage/` | The Soundstage | `designs/soundstage` |
 | `/city/` | The City | `designs/city` |
 | `/matrix/` | The City, Matrix theme | `designs/matrix` |
+| `/scaffold/` | Scaffold: the site's name, written by Blood, and the list of designs | `designs/scaffold` |
 
 ```mermaid
 flowchart LR
@@ -80,12 +80,12 @@ flowchart LR
     end
     Workspace -->|"blood test, check, lint<br/>(every member)"| OK{{"CI"}}
     Workspace -->|"each design's build.sh<br/>Clang + wasm-ld"| BUILDS["six builds"]
-    BUILDS -->|"site/assemble.py:<br/>paths + Theme switch"| SITE[("dist/<br/>one site")]
+    BUILDS -->|"site/assemble.py:<br/>paths (+ Theme switch, if on)"| SITE[("dist/<br/>one site")]
     SITE --> TESTS["browser tests<br/>for every design"]
     SITE --> IMAGE["Docker image<br/>caddy:2.10.2-alpine"]
 ```
 
-**The Theme switch** is a `<details>` menu of plain links, at the top centre on wide screens and at the bottom on phones (above the Organism's and the Soundstage's own bottom bars). It needs no JavaScript and no change to the security policy, and each design is a link you can share. Every visit starts on the scaffold.
+**The Theme switch** is off for now (`"switch": false` in `site/designs.json`); set it to `true` to put it back on every page. It is a `<details>` menu of plain links, at the top centre on wide screens and at the bottom on phones (above the Organism's and the Soundstage's own bottom bars). It needs no JavaScript and no change to the security policy, and each design is a link you can share.
 
 ### The Organism
 
@@ -206,7 +206,7 @@ CI runs everything below on every push. The Deploy workflow runs it all again on
 | --- | --- |
 | Blood (`blood test`, `check`, `lint`) | The forms stay inside their space, labels stay on screen, the camera ends where it began and never jumps, and the source checks and lints clean. Then the site is built, and every check below uses that build. |
 | Blood, per design | Each design's own Blood tests: the Organism's forms stay in bounds and its camera never jumps; the Control Room's programs; the Soundstage's sets; the city's page and camera; the scaffold's heading. 41 in all. |
-| Shared checks (`tests/shared/`, every design's page) | Each page loads in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`, with and without reduced motion, with zero violations, console errors or crashes; axe finds no WCAG 2.2 A or AA violations; every local file and in-page link works; every external link is `https`; and the Theme switch lists every design, marks this one and opens the others. Each test runs in a browser of its own. |
+| Shared checks (`tests/shared/`, every design's page) | Each page loads in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`, with and without reduced motion, with zero violations, console errors or crashes; axe finds no WCAG 2.2 A or AA violations; every local file and in-page link works; every external link is `https`; and the Theme switch, when on, lists every design, marks this one and opens the others (when off, no page has it). Each test runs in a browser of its own. |
 | Design checks (`tests/design/<design>.spec.ts`) | What each design does: the Organism's particles and reduced-motion form; the Control Room's selector, figures and power switch; the Soundstage's reel; the cities' generated pages, links and (Matrix) decoding headings; the scaffold's heading and its no-WebAssembly fallback. |
 | The site | The home page lists every other design with its summary, and each design's address without its trailing slash redirects to it. |
 | Container | Builds the image, starts it with the production lockdown, then checks `/health`, `/version.txt`, the headers, the `.wasm` MIME type, cache lifetimes and the 404 page. |
@@ -240,8 +240,8 @@ curl -s http://127.0.0.1:8120/health
 workspace.blood       the Blood workspace: every folder in designs/, and the toolchain pin
 designs/<design>/     one design: a Blood package (.blood files and tests, web/, build.sh, README)
 site/
-  designs.json        the designs, their paths and summaries, in the switch's order
-  assemble.py         builds every design and assembles dist/, adding the switch
+  designs.json        the designs, their paths and summaries, and whether the switch is on
+  assemble.py         builds every design and assembles dist/, adding the switch if on
   switch.css          the Theme switch
 build.sh              ./build.sh: the whole site into dist/ (build output, not committed)
 tests/
@@ -284,7 +284,7 @@ Before they were combined here, each design was a branch of its own, and those b
 | `soundstage` | The Soundstage |
 | `blood-scaffold` | The first scaffold, before any of them |
 
-They're archives now: every design is on `main`, behind the Theme switch. **Actions → Deploy a branch** still works for any of them. The tag `blood-start` marks where the Blood site replaced the Astro one.
+They're archives now: every design is on `main`, at its own path. **Actions → Deploy a branch** still works for any of them. The tag `blood-start` marks where the Blood site replaced the Astro one.
 
 ## The previous site: the `matrix` branch
 

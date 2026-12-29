@@ -1,38 +1,41 @@
-[
-  {
-    "slug": "scaffold",
-    "path": "",
-    "name": "Scaffold",
-    "summary": "Where every design began: the site's name, written by Blood, and this list."
-  },
-  {
-    "slug": "organism",
-    "path": "organism",
-    "name": "The Organism",
-    "summary": "80,000 particles form a moose, then reshape into each project as you scroll."
-  },
-  {
-    "slug": "control-room",
-    "path": "control-room",
-    "name": "The Control Room",
-    "summary": "The console of a fictional machine: a selector switches projects, a tube draws each one and a needle points to its figure."
-  },
-  {
-    "slug": "soundstage",
-    "path": "soundstage",
-    "name": "The Soundstage",
-    "summary": "A film set you walk through, with a scene for each project and a reel to jump between them."
-  },
-  {
-    "slug": "city",
-    "path": "city",
-    "name": "The City",
-    "summary": "A 3D city of projects: scrolling flies the camera from one building to the next."
-  },
-  {
-    "slug": "matrix",
-    "path": "matrix",
-    "name": "The City, Matrix theme",
-    "summary": "The same city in a Matrix theme, with headings that decode themselves as they arrive."
-  }
-]
+{
+  "switch": false,
+  "designs": [
+    {
+      "slug": "organism",
+      "path": "",
+      "name": "The Organism",
+      "summary": "80,000 particles form a moose, then reshape into each project as you scroll."
+    },
+    {
+      "slug": "control-room",
+      "path": "control-room",
+      "name": "The Control Room",
+      "summary": "The console of a fictional machine: a selector switches projects, a tube draws each one and a needle points to its figure."
+    },
+    {
+      "slug": "soundstage",
+      "path": "soundstage",
+      "name": "The Soundstage",
+      "summary": "A film set you walk through, with a scene for each project and a reel to jump between them."
+    },
+    {
+      "slug": "city",
+      "path": "city",
+      "name": "The City",
+      "summary": "A 3D city of projects: scrolling flies the camera from one building to the next."
+    },
+    {
+      "slug": "matrix",
+      "path": "matrix",
+      "name": "The City, Matrix theme",
+      "summary": "The same city in a Matrix theme, with headings that decode themselves as they arrive."
+    },
+    {
+      "slug": "scaffold",
+      "path": "scaffold",
+      "name": "Scaffold",
+      "summary": "Where every design began: the site's name, written by Blood, and this list."
+    }
+  ]
+}
