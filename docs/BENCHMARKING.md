@@ -306,6 +306,34 @@ Two readings, one of them misleading:
 
 So both ship: the skyline at a known 10% on software renderers, the planes free.
 
+### 10. A more anatomical moose, and the cost that moved to load time
+
+The moose was reshaped to read as a moose rather than a deer: a tall hump over the
+shoulders, a deep and narrow body (each torso capsule squeezed side to side), a short
+thick neck with a mane, a heavy overhanging muzzle, a longer bell, bigger hooves. That
+took 27 capsules instead of 22, and squeezing them made the skin's distance an
+estimate, which is scaled down to stay a lower bound so particles settle onto the
+skin without overshooting, at the price of more steps to settle.
+
+None of it touches the frame: the particle count is the same, and each frame only
+moves particles toward points chosen once. The cost moved to **load time**, where
+every particle's place on the skin is found. Measured as the time from navigation to
+the first drawn frame (three fresh browsers each, median):
+
+| Build | GPU | Software renderer |
+| --- | ---: | ---: |
+| Before (22 capsules, 4 settling steps) | 217 ms | 261 ms |
+| After, 6 settling steps | 316 ms | 366 ms |
+| After, 5 settling steps | 289 ms | 345 ms |
+
+Six steps were the first that passed the skin test (every particle within 0.02 of
+the skin); five pass it too and save 25 ms, so the page ships with five. Growth runs
+in 24 ms slices between frames of the browser, so the page stays responsive either
+way; what a visitor waits for is the first frame, 75 ms later than before.
+
+The lesson is about where to look: a frame-rate benchmark would have reported no
+change at all. Work that happens once has its own budget, and its own measurement.
+
 ---
 
 ## Results
