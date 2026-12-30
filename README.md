@@ -19,6 +19,7 @@
 
 ## What this project shows
 
+- **Performance measured, not guessed:** a benchmark harness (`npm run bench`) runs the page in a fresh browser per run, uncapped, with adaptive quality held off, and splits each frame into Blood's step, CPU and GPU time with WebGL timer queries. [docs/BENCHMARKING.md](docs/BENCHMARKING.md) chronicles what it found, including where an early guess was wrong.
 - **Graphics engineering in the browser:** a simulation in WebAssembly moves 80,000 particles in a few milliseconds a frame (the page shows the live figure in its corner), and WebGL 2 lights them with depth of field, bloom and tone mapping. On a slow device the page lowers its resolution or its particle count, whichever is holding it back.
 - **Security that holds with WebAssembly:** the page loads nothing from other sites. Scripts, styles, fonts and the module all come from this origin, with no inline scripts or styles, and Trusted Types are required. The policy's one addition for WebAssembly, `'wasm-unsafe-eval'`, lets the page compile its own module and nothing else.
 - **Accessible as well as animated:** the words are ordinary HTML, so the page works without WebGL or JavaScript. With reduced motion on, each finished form is shown without moving. axe checks the page in CI for WCAG 2.2 AA.
@@ -116,6 +117,26 @@ sequenceDiagram
 - **Bots get a quiet no.** A filled honeypot or a form sent faster than a person types gets the same "Thanks!" as a real message, and nothing is sent.
 - **Works without JavaScript.** It's an ordinary form that posts to `/api/contact`, which answers a plain page with a link back. With the script, the page stays put and shows the reply in a live region.
 - **It sits beside the words.** On wide screens it stands to the right of "Let's talk"; on phones it goes under them, and that section scrolls like a page.
+
+### Performance
+
+The page runs on everything from a phone to a GPU-less CI runner, so it is measured
+on both a real GPU and a software renderer, with the same harness
+(`npm run bench`, [bench/bench.mjs](bench/bench.mjs)). The short version, from an M3:
+
+| | GPU (Apple M3) | Software renderer (SwiftShader) |
+| --- | --- | --- |
+| Frame, 80,000 particles | 3.1 ms (321 fps uncapped) | 141 ms (6 fps) |
+| What sets the pace | Blood's simulation (2.4 ms of the 3.1) | the grass (about 60 ms) and the full-screen passes (44 ms) |
+| 80,000 → 16,000 particles | 3.1 → 2.3 ms; flat below 30,000 | 141 → 126 ms |
+| A quarter of the pixels | no faster | 141 → 99 ms |
+| Twice the pixel density | 3.1 → 6.6 ms | 141 → 309 ms |
+
+The same page has two different bottlenecks depending on where it runs, which is why
+its adaptive quality cuts particles when Blood is the busy part and resolution
+otherwise. The full method, every result, the traps (frame caps, averages, adaptive
+quality changing the workload mid-measurement, GPU timers on tile-based GPUs) and
+the changes the numbers argue for are in [docs/BENCHMARKING.md](docs/BENCHMARKING.md).
 
 ---
 
@@ -221,7 +242,7 @@ CI runs everything below on every push. The Deploy workflow runs it all again on
 | --- | --- |
 | Blood (`blood test`, `check`, `lint`) | The forms stay inside their space, labels stay on screen, the camera ends where it began and never jumps, and the source checks and lints clean. Then the site is built, and every check below uses that build. |
 | The page (`tests/site.spec.ts`) | The page loads in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`, with and without reduced motion, with zero violations, console errors or crashes; axe finds no WCAG 2.2 A or AA violations; every local file and in-page link works; every external link is `https`; the contact form passes axe, sends name, email, message and page to `/api/contact` and says so, and shows the server's reason when a message is refused; and on a wide screen the form stands to the right of the words, all on screen. Each test runs in a browser of its own. |
-| The Organism (`tests/organism.spec.ts`) | Blood starts and moves the particles; the reduced-motion form; a stop and a pulse link for every project. |
+| The Organism (`tests/organism.spec.ts`) | Blood starts and moves the particles; the reduced-motion form; a stop and a pulse link for every project; the benchmark settings fix the particle count and resolution and record every frame, and without them the page keeps its defaults and records nothing. |
 | Container | Builds both images, starts them with the production lockdown, then checks `/health`, `/version.txt`, the headers, the `.wasm` MIME type, cache lifetimes, the 404 page, and that `/api/contact` reaches the contact service (503 with no settings; 413 for an oversized body). |
 | Contact service (`contact/test_server.py`) | A good message goes to the admin inbox with the visitor as reply-to; nothing is sent when unconfigured, for a filled honeypot or a too-quick form; bad fields are explained; a newline in the name can't reach the subject; rate limits per visitor and overall; JSON and plain-form replies; oversized and malformed bodies are refused. |
 | shellcheck + harnesses | Every branch of the server deploy script and the CI wrapper, run in a throwaway container: bad names, missing edge, failed health checks, rollback, pruning, Caddy reload failures. |
@@ -238,6 +259,7 @@ blood test        # the Organism's Blood tests
 npm ci && npm test   # the page under the production CSP, in Chromium
 npm run serve     # view it at http://localhost:8000 (static files only: the form can't send)
 python3 -m unittest discover contact   # the contact service's tests
+npm run bench     # frame times across particle counts, resolutions and renderers (docs/BENCHMARKING.md)
 ```
 
 `cd designs/organism && ./build.sh` builds the design alone, into its own `dist/`, without the contact form.
@@ -260,6 +282,9 @@ site/
   assemble.py         builds the Organism into dist/ and adds the contact form
   contact.js, .css    the contact form (its markup: assemble.py)
 contact/              the contact form's backend (server.py), its tests and Dockerfile
+bench/
+  bench.mjs           the benchmark harness (npm run bench)
+  results/            its latest report, as JSON and a Markdown table
 build.sh              ./build.sh: the whole site into dist/ (build output, not committed)
 tests/
   site.spec.ts        the page: production CSP, axe, links, the contact form
@@ -273,6 +298,7 @@ deploy/
   remote-deploy.sh, deploy.sh                      server deploy and manual deploy
   ci/                                              the forced-command wrapper and its installer
   tests/                                           harnesses for the deploy scripts
+docs/BENCHMARKING.md  how the page is measured, the results, and what they changed
 docs/DEPLOYMENT.md    first-time setup (including the contact form's settings), rollback, operations
 docs/*.jpg            the screenshots above
 ```
