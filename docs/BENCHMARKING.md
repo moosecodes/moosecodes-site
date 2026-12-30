@@ -269,6 +269,43 @@ that the second A erased.
 So the choice is the design's, not the frame budget's. (With reduced motion the
 grass is already still: the page's clock stops.)
 
+### 9. The skyline and the planes, measured before they ship
+
+The skyline and lake (v0.4.3) add a full-screen pass behind the moose; the planes
+add a little arithmetic to it per pixel. Three builds of the main configuration
+(80,000 particles on the moose, three runs each), bracketed by a repeat of the
+first to catch drift:
+
+| Build | GPU fps | GPU frame p50 | Software fps | Software frame p50 |
+| --- | ---: | ---: | ---: | ---: |
+| No skyline (v0.4.2's grass) | 320.3 | 3.1 ms | 6.3 | 136 ms |
+| Skyline and lake (v0.4.3) | 318.6 | 3.1 ms | 5.9 | 150 ms |
+| Skyline, lake and planes | 296.6 | 3.4 ms | 5.9 | 151 ms |
+| No skyline, again | 321.2 | 3.1 ms | 6.2 | 134 ms |
+
+Two readings, one of them misleading:
+
+- **The skyline costs about 14 ms a frame on the software renderer** (136 → 150 ms,
+  10%), as chapter 6 predicted for any full-screen pass there, and nothing measurable
+  on the GPU. It draws only behind the moose, so the projects don't pay it.
+- **The planes seemed to cost 9% on the GPU**, but the evidence didn't fit: their GPU
+  time and Blood's step were unchanged, and the bracketing run showed no drift. So the
+  GPU half was run again, interleaved, twice each:
+
+| GPU only, interleaved | fps | Frame p50 |
+| --- | ---: | ---: |
+| Skyline | 327.0 | 3.1 ms |
+| Skyline and planes | 325.0 | 3.1 ms |
+| Skyline | 320.9 | 3.1 ms |
+| Skyline and planes | 323.2 | 3.1 ms |
+
+  No difference: the 296.6 was an outlier. A median of three runs still lets one bad
+  stretch through when the whole stretch is slow (here, likely something else on the
+  machine for a minute), and only re-measuring caught it. **A result that disagrees
+  with its own breakdown gets measured again before it gets written up.**
+
+So both ship: the skyline at a known 10% on software renderers, the planes free.
+
 ---
 
 ## Results
@@ -320,10 +357,6 @@ The full table from the latest run is in
 - **Memory and power.** The CPU side holds 26 floats a particle (104 bytes: 8.3 MB
   at 80,000), plus the GPU's copy of what it draws; battery cost is unmeasured.
 - **The changes in chapter 7** are proposed with evidence, not yet made.
-- **The skyline and lake** (added after these runs): one more full-screen pass behind the
-  moose, and a texture drawn once at load. On the software renderer, where full-screen
-  passes are the post passes' 44 ms, it will cost something; it gets the same harness
-  before it ships.
 - **A performance budget in CI.** GitHub's runners are too noisy for a pass/fail
   frame-rate check; a trend (the harness on a schedule, results kept as artifacts)
   would catch regressions without failing builds on noise.

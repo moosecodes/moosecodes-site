@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-30",
+  "machine": "Apple M3, darwin 27.2.0",
+  "build": "/private/tmp/claude-501/s/581693797102/scratchpad/ab2/planes",
+  "renderers": {
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+  },
+  "runs": 3,
+  "warmupMs": {
+    "gpu": 7000,
+    "software": 16000
+  },
+  "sampleMs": {
+    "gpu": 5000,
+    "software": 8000
+  },
+  "rows": [
+    {
+      "renderer": "gpu",
+      "config": {
+        "particles": 80000,
+        "resolution": 1,
+        "scene": "moose",
+        "width": 1440,
+        "height": 900,
+        "dpr": 1,
+        "group": "base"
+      },
+      "median": {
+        "fps": 325,
+        "frames": 1625,
+        "frameP50": 3.1,
+        "frameP95": 3.7,
+        "frameP99": 4,
+        "bloodP50": 2.4,
+        "cpuP50": 2.7,
+        "gpuP50": 2.25,
+        "gpuSceneP50": 0.94,
+        "gpuPostP50": 1.21,
+        "gpuTimer": true,
+        "particles": 80000,
+        "pixels": 1296000,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+      },
+      "runs": [
+        {
+          "fps": 325.4,
+          "frames": 1628,
+          "frameP50": 3.1,
+          "frameP95": 4,
+          "frameP99": 4.3,
+          "bloodP50": 2.4,
+          "cpuP50": 2.7,
+          "gpuP50": 2.37,
+          "gpuSceneP50": 1.02,
+          "gpuPostP50": 1.24,
+          "gpuTimer": true,
+          "particles": 80000,
+          "pixels": 1296000,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+        },
+        {
+          "fps": 325,
+          "frames": 1625,
+          "frameP50": 3.1,
+          "frameP95": 3.7,
+          "frameP99": 4,
+          "bloodP50": 2.4,
+          "cpuP50": 2.7,
+          "gpuP50": 2.25,
+          "gpuSceneP50": 0.94,
+          "gpuPostP50": 1.21,
+          "gpuTimer": true,
+          "particles": 80000,
+          "pixels": 1296000,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+        },
+        {
+          "fps": 319.9,
+          "frames": 1600,
+          "frameP50": 3.1,
+          "frameP95": 3.9,
+          "frameP99": 4.4,
+          "bloodP50": 2.4,
+          "cpuP50": 2.7,
+          "gpuP50": 2.31,
+          "gpuSceneP50": 0.97,
+          "gpuPostP50": 1.24,
+          "gpuTimer": true,
+          "particles": 80000,
+          "pixels": 1296000,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+        }
+      ]
+    }
+  ]
+}
