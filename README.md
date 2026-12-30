@@ -15,12 +15,14 @@
 
 ![Scrolled to Compete: the particles form a report surrounded by parallel researcher agents, beside the project's description and its 89.8% figure](docs/screenshot-compete.jpg)
 
+![The last stop: the moose again, "Let's talk" with LinkedIn and GitHub links on the left, and the contact form on a dark glass panel on the right](docs/screenshot-contact.jpg)
+
 ## What this project shows
 
 - **Graphics engineering in the browser:** a simulation in WebAssembly moves 80,000 particles in a few milliseconds a frame (the page shows the live figure in its corner), and WebGL 2 lights them with depth of field, bloom and tone mapping. On a slow device the page lowers its resolution or its particle count, whichever is holding it back.
 - **Security that holds with WebAssembly:** the page loads nothing from other sites. Scripts, styles, fonts and the module all come from this origin, with no inline scripts or styles, and Trusted Types are required. The policy's one addition for WebAssembly, `'wasm-unsafe-eval'`, lets the page compile its own module and nothing else.
 - **Accessible as well as animated:** the words are ordinary HTML, so the page works without WebGL or JavaScript. With reduced motion on, each finished form is shown without moving. axe checks the page in CI for WCAG 2.2 AA.
-- **Small:** about 37 KB gzipped for the page, styles, script and WebAssembly module, plus 92 KB for two fonts.
+- **Small:** about 42 KB gzipped for the page, styles, scripts, contact form and WebAssembly module, plus 100 KB for two fonts.
 - **A contact form without a mail client:** the last section has a small form that posts to `/api/contact`, where a second locked-down container (Python's standard library, no packages) checks the message, applies a honeypot and rate limits, and emails it through Resend. The inbox address is a server setting, never sent to the page.
 - **Deploys that can't take the site down:** a version tag runs the full CI, ships to the server and health-checks the new release. If the check fails, the previous release starts again. The CI key can run exactly one command on the server.
 
@@ -90,6 +92,31 @@ flowchart LR
 - **Words stay HTML.** Headings, descriptions, figures and links are in `index.html`, so screen readers, search engines and visitors without WebGL get the whole page. The canvas and its leader lines are `aria-hidden`.
 - **Motion is optional.** With `prefers-reduced-motion`, the page draws each finished form once, when it scrolls into view, and never animates.
 
+### The contact form
+
+```mermaid
+sequenceDiagram
+    actor V as Visitor
+    participant P as The page (contact.js)
+    participant C as Site Caddy
+    participant S as Contact service
+    participant R as Resend
+
+    V->>P: name, email, message
+    P->>C: POST /api/contact (JSON)
+    Note over C: 16 KB body limit,<br/>sets X-Real-IP from the edge
+    C->>S: forward
+    Note over S: honeypot and fill-in time,<br/>validate fields,<br/>3 per visitor in 10 min, 30 an hour
+    S->>R: email to the admin inbox,<br/>reply-to the visitor
+    R-->>S: accepted
+    S-->>P: 200 "Thanks! Your message is on its way."
+```
+
+- **Nothing to leak.** The inbox address and the Resend key are in `/opt/moosecodes/contact.env` on the server, read only by the contact container. The page posts to its own origin, so the security policy needs no change (`connect-src 'self'`, `form-action 'self'`).
+- **Bots get a quiet no.** A filled honeypot or a form sent faster than a person types gets the same "Thanks!" as a real message, and nothing is sent.
+- **Works without JavaScript.** It's an ordinary form that posts to `/api/contact`, which answers a plain page with a link back. With the script, the page stays put and shows the reply in a live region.
+- **It sits beside the words.** On wide screens it stands to the right of "Let's talk"; on phones it goes under them, and that section scrolls like a page.
+
 ---
 
 ## Release pipeline
@@ -104,13 +131,13 @@ sequenceDiagram
     participant D as remote-deploy.sh (server)
     participant Site as moosecodes.net
 
-    Dev->>GH: git push origin v0.2.0
+    Dev->>GH: git push origin v0.4.0
     par Full CI on the tagged commit
-        Note over GH: the live site under the production CSP,<br/>axe and link checks
+        Note over GH: Blood tests, then the page under the production CSP,<br/>axe, link and contact form checks
     and
-        Note over GH: shellcheck + deploy-script harnesses
+        Note over GH: shellcheck, deploy-script harnesses,<br/>contact service unit tests
     and
-        Note over GH: build and start the locked-down container,<br/>check headers and the .wasm MIME type
+        Note over GH: build and start both locked-down containers,<br/>check headers, the .wasm MIME type and /api/contact
     end
     Note over GH: tag is vX.Y.Z and its commit is on main
     GH->>W: ssh with git archive on stdin<br/>(the only argument is the release name)
@@ -127,7 +154,7 @@ sequenceDiagram
     loop up to 2 minutes
         GH->>Site: GET /version.txt and /health
     end
-    Site-->>GH: v0.2.0-sha, ok
+    Site-->>GH: v0.4.0-sha, ok
 ```
 
 ### Locking down the CI key
@@ -166,7 +193,7 @@ Re-running it rotates the key.
 | Caddy `admin off` | No runtime config API inside the container. |
 | The contact container | The same settings (uid 65534, read-only, no capabilities, 64 MB), and no published port at all: only the site's Caddy reaches it. |
 
-The response headers, all checked in CI against a running container:
+The response headers. The container sets all but HSTS, which the edge adds, and CI checks them against a running container:
 
 ```text
 Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self';
@@ -209,7 +236,8 @@ Needs Blood 0.0.26 (the version `workspace.blood` pins; `blood` switches to it),
 blood test        # the Organism's Blood tests
 ./build.sh        # the site, in dist/
 npm ci && npm test   # the page under the production CSP, in Chromium
-npm run serve     # view it at http://localhost:8000
+npm run serve     # view it at http://localhost:8000 (static files only: the form can't send)
+python3 -m unittest discover contact   # the contact service's tests
 ```
 
 `cd designs/organism && ./build.sh` builds the design alone, into its own `dist/`, without the contact form.
@@ -220,6 +248,8 @@ Commit the source, push, and tag a release: CI builds and ships the site. To run
 MOOSECODES_VERSION=v0.0.0-local docker compose -f deploy/compose.production.yaml up -d --build
 curl -s http://127.0.0.1:8120/health
 ```
+
+Without a settings file the contact form answers 503 there, and sends nothing. To make it send, point `MOOSECODES_CONTACT_ENV` at a file like the server's (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#4-the-contact-forms-settings)).
 
 ## Project layout
 
@@ -243,7 +273,8 @@ deploy/
   remote-deploy.sh, deploy.sh                      server deploy and manual deploy
   ci/                                              the forced-command wrapper and its installer
   tests/                                           harnesses for the deploy scripts
-docs/DEPLOYMENT.md    first-time setup, rollback, operations
+docs/DEPLOYMENT.md    first-time setup (including the contact form's settings), rollback, operations
+docs/*.jpg            the screenshots above
 ```
 
 ## Design decisions
@@ -252,9 +283,10 @@ docs/DEPLOYMENT.md    first-time setup, rollback, operations
 | --- | --- |
 | **Built in CI, from source in this repo** | What ships always matches the source: CI tests the Blood package, builds the site once, and every later check and the release use that same build. The toolchain stays out of the image and off the server, which only copy and serve files. |
 | **`'wasm-unsafe-eval'`, and nothing looser** | It is the narrowest grant WebAssembly needs: it allows compiling modules, not `eval()` or inline scripts, and `connect-src 'self'` means the only module that can load is this site's own. |
-| **A static site, not a framework app** | A portfolio has nothing to compute per request. Static files have no runtime to patch and almost nothing to attack, and they're fast everywhere. |
+| **Static pages, plus one small service** | A portfolio has nothing to compute per request, so the site is static files: no runtime to patch and almost nothing to attack. The contact form is the one thing that needs a server, so it gets its own container with one endpoint, no packages (Python's standard library) and no published port. |
 | **Self-hosted on my own server, not a static host** | I run my other apps on the same droplet, so this site uses the same edge, deploy model and rollback. |
 | **Headers set in the app container, not at the edge** | The policy is versioned with the site it protects, and the browser tests read it straight from `deploy/Caddyfile`. A change to either is tested against the other. |
+| **Email through Resend, not a mail server** | Running SMTP means deliverability, DNS reputation and abuse handling. Resend sends from `moosecodes.net` with DKIM and SPF, and the service only needs an HTTPS call. |
 | **Releases are immutable images** | Rollback is starting an older image, which takes seconds. No migration or data to reconcile. |
 
 Operational details (first-time setup, rolling back, manual deploys) are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
