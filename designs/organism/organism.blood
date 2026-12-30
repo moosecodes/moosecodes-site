@@ -129,17 +129,16 @@ pub const GRAZE_BEND: f32 = 1.45
 /// reaches out into the grass ahead of the hooves instead of tucking back toward them.
 pub const GRAZE_REACH: f32 = 0.85
 /// The moose grazes once in this many seconds.
-pub const GRAZE_EVERY: f32 = 22.0
+pub const GRAZE_EVERY: f32 = 35.0
 
 /// How far into a graze the moose is at `time`, from 0 to 1. It first grazes a
 /// few seconds after it forms, then once every GRAZE_EVERY seconds: it lowers its
-/// head over two and a half seconds, eats for four and a half, and looks up again
-/// as slowly.
+/// head, eats for three seconds and looks up again.
 pub fn graze(time: f32) -> f32 {
     let since = time - FORMED - 4.0
     if since < 0.0 { return 0.0 }
     let t = std.f32.rem_euclid(since, GRAZE_EVERY)
-    smooth(t / 2.4) * (1.0 - smooth((t - 7.0) / 2.4))
+    smooth(t / 1.4) * (1.0 - smooth((t - 4.4) / 1.4))
 }
 
 /// How much a point bends with the neck when the moose grazes: none behind the
@@ -160,11 +159,11 @@ pub fn pose_for(look_x: f32, look_y: f32) -> Pose {
 }
 
 /// The pose at `time`: the pointer's, until the moose grazes. Then the head lets
-/// go of the pointer, faces straight ahead, and tugs gently at the grass as it eats.
+/// go of the pointer, faces straight ahead, and nods a little as it chews.
 pub fn Pose.at(pose: Pose, time: f32) -> Pose {
     let g = graze(time)
     if g <= 0.0 { return pose }
-    let bite = 0.04 * std.f32.sin(time * 3.2) * smooth((g - 0.8) / 0.2)
+    let bite = 0.05 * std.f32.sin(time * 8.0) * smooth((g - 0.8) / 0.2)
     Pose { yaw: mix(pose.yaw, 0.08, g), pitch: mix(pose.pitch, bite, g), graze: g }
 }
 
