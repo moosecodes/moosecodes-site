@@ -13,7 +13,7 @@ const FORMED = 5.4, TITLE = 3.7;
 
 const POINTS = [`
 in vec4 draw; in vec2 form; in vec4 facing; in float kind;
-uniform mat4 view; uniform vec3 eye; uniform vec4 focus; uniform float yaw, high, flip, seen, beat, disco, clock;
+uniform mat4 view; uniform vec3 eye; uniform vec4 focus; uniform float yaw, high, flip, seen, beat, disco, clock, mirror;
 out vec3 light; out float soft;
 vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
 void main() {
@@ -62,7 +62,7 @@ void main() {
   soft = clamp(blur * high / far / wide, 0.0, 1.0);
   float near = exp(-dot(draw.xyz - focus.xyz, draw.xyz - focus.xyz) * 14.0) * seen;
   light = c1 * draw.w * (px * px) / (wide * wide) * (1.0 + near * 2.2) + blood * near * .12 * draw.w;
-  if (flip < 0.0) light *= .22 * exp(p.y * 1.5);
+  if (flip < 0.0) light *= .22 * exp(p.y * 1.5) * mirror;
   gl_Position = view * vec4(p, 1.0);
   gl_PointSize = clamp(wide, 1.4, 90.0);
   light *= min(1.0, wide / 1.4);
@@ -73,6 +73,67 @@ void main() {
   float dot = mix(exp(-r * r * 4.0), .55 * smoothstep(1.0, .8, r), soft);
   color = vec4(light * dot * step(r, 1.0), 1.0);
 }`];
+
+// The ground the moose stands on: a plane to the horizon, dark earth that fades
+// into the night, lit a little under the moose, with the mirror ball's spots.
+const GROUND_LIGHT = `
+vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
+float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// How much light pools on the ground around the moose.
+float pool(vec2 xz) { vec2 d = xz - vec2(.2, 0.0); return exp(-dot(d, d) * .1); }
+// The mirror ball's spots where they land on the ground.
+vec3 spots(vec3 w, float clock) {
+  vec3 b = normalize(w - vec3(.4, 4.3, 0.0));
+  float sb = sin(clock * .55), cb = cos(clock * .55);
+  b.xz = vec2(b.x * cb - b.z * sb, b.x * sb + b.z * cb);
+  vec3 cell = floor(b * 8.0), q = fract(b * 8.0) - .5;
+  return hue(fract(dot(cell, vec3(.131, .373, .719)) + clock * .05)) * smoothstep(.3, .12, length(q));
+}`;
+const GROUND = [`
+uniform mat4 view; uniform vec3 eye; out vec3 world;
+void main() {
+  vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
+  world = vec3(eye.x + c.x * 55.0, 0.0, eye.z + c.y * 55.0);
+  gl_Position = view * vec4(world, 1.0);
+}`, `
+in vec3 world; uniform vec3 eye; uniform float disco, clock, show; out vec4 color;
+${GROUND_LIGHT}
+void main() {
+  float far = length(world - eye), fog = exp(-far * .12), lit = pool(world.xz);
+  vec3 c = vec3(.006, .014, .006) * (.7 + 2.2 * lit) + vec3(.02, .004, .003) * lit;
+  c += spots(world, clock) * .035 * lit * disco;
+  c += (dice(world.xz * 37.0) - .5) * .004;
+  color = vec4(max(c, 0.0) * fog * show, 1.0);
+}`];
+// Grass: thin blades on a jittered grid around the moose, swaying in the wind and
+// fading out toward the edge, so the bare ground carries on to the horizon. The
+// depth buffer lets blades in front of the moose hide its hooves.
+const GRASS = [`
+uniform mat4 view; uniform vec3 eye; uniform float disco, clock, show, grid, across;
+out vec3 tint;
+${GROUND_LIGHT}
+void main() {
+  float i = float(gl_InstanceID);
+  vec2 cell = vec2(mod(i, grid), floor(i / grid)), r = vec2(dice(cell), dice(cell + 17.3));
+  vec2 base = (cell + r) / grid * 2.0 * across - across;
+  float h = (.07 + .17 * dice(cell + 3.1)) * smoothstep(across, across * .5, length(base));
+  float far = length(vec3(base.x, 0.0, base.y) - eye);
+  if (h < .012) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); tint = vec3(0.0); return; }
+  float a = dice(cell + 7.7) * 6.2832;
+  vec2 wide = vec2(cos(a), sin(a)) * (.014 + .01 * dice(cell + 9.2));
+  vec2 lean = vec2(sin(clock * 1.3 + base.x * .7 + base.y * .4), cos(clock * 1.1 + base.y * .6)) * .03 + (r - .5) * .07;
+  vec3 p = vec3(base.x, 0.0, base.y);
+  float up = gl_VertexID == 2 ? 1.0 : 0.0;
+  if (gl_VertexID == 0) p.xz -= wide; else if (gl_VertexID == 1) p.xz += wide; else { p.y = h; p.xz += lean * h * 5.0; }
+  gl_Position = view * vec4(p, 1.0);
+  float lit = pool(base);
+  vec3 c = mix(vec3(.008, .02, .007), vec3(.045, .11, .03), up) * (.55 + 1.6 * lit);
+  // Only the tips catch the disco lights.
+  if (up > 0.0 && disco > 0.0) c += (hue(fract(base.x * .11 + base.y * .07 + clock * .08)) * .03 + spots(p, clock) * .08) * lit * disco;
+  tint = c * exp(-far * .12) * show;
+}`, `
+in vec3 tint; out vec4 color;
+void main() { color = vec4(tint, 1.0); }`];
 
 const FULL = `out vec2 at; void main() { at = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0; gl_Position = vec4(at * 2.0 - 1.0, 0.0, 1.0); }`;
 const SHRINK = [FULL, `
@@ -146,6 +207,9 @@ async function start() {
   const body = floats(blood, most * 8), motion = floats(blood, most * 6), seeds = floats(blood, most * 6), drawn = floats(blood, most * 6), scene = floats(blood, 41);
 
   const points = program(gl, POINTS), shrink = program(gl, SHRINK), grow = program(gl, GROW), finish = program(gl, FINISH);
+  const ground = program(gl, GROUND), grass = program(gl, GRASS);
+  // Blades of grass per side of the grid: fewer on phones.
+  const BLADES = stacked.matches ? 70 : 100;
   const bodyBuffer = gl.createBuffer(), drawBuffer = gl.createBuffer(), cloud = gl.createVertexArray(), empty = gl.createVertexArray();
   gl.bindVertexArray(cloud);
   const attribute = (name, size, stride, offset) => {
@@ -180,7 +244,7 @@ async function start() {
     const w = Math.max(2, Math.round(canvas.clientWidth * ratio)), h = Math.max(2, Math.round(canvas.clientHeight * ratio));
     if (w === wide && h === high) return;
     wide = canvas.width = w; high = canvas.height = h;
-    for (const t of targets) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
+    for (const t of targets) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); if (t.depth) gl.deleteRenderbuffer(t.depth); }
     targets = Array.from({ length: LEVELS + 1 }, (_, i) => {
       const t = { w: Math.max(1, w >> i), h: Math.max(1, h >> i), tex: gl.createTexture(), fbo: gl.createFramebuffer() };
       gl.bindTexture(gl.TEXTURE_2D, t.tex);
@@ -188,6 +252,13 @@ async function start() {
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
+      // The full-size target keeps depth, so the grass can stand in front of the moose.
+      if (i === 0) {
+        t.depth = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, t.depth);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, t.w, t.h);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, t.depth);
+      }
       return t;
     });
   }
@@ -232,7 +303,38 @@ async function start() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, targets[0].fbo);
     gl.viewport(0, 0, wide, high);
     gl.clearColor(0, 0, 0, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    // The ground and its grass, while the moose is the form; they grow in with it.
+    const mooseness = Math.min(1, Math.max(0, 1 - at, at - (stops.length - 2)));
+    const show = mooseness * Math.min(1, time / 2.5), clock = still.matches ? 0 : time;
+    const blades = Math.round(BLADES * Math.sqrt(count / most));
+    const lawn = () => {
+      gl.useProgram(grass.p);
+      gl.uniformMatrix4fv(grass.u("view"), false, s.subarray(0, 16));
+      gl.uniform3fv(grass.u("eye"), s.subarray(16, 19));
+      gl.uniform1f(grass.u("disco"), mooseness);
+      gl.uniform1f(grass.u("clock"), clock);
+      gl.uniform1f(grass.u("show"), show);
+      gl.uniform1f(grass.u("grid"), blades);
+      gl.uniform1f(grass.u("across"), 8.5);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, blades * blades);
+    };
+    if (show > 0) {
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      gl.bindVertexArray(empty);
+      gl.useProgram(ground.p);
+      gl.uniformMatrix4fv(ground.u("view"), false, s.subarray(0, 16));
+      gl.uniform3fv(ground.u("eye"), s.subarray(16, 19));
+      gl.uniform1f(ground.u("disco"), mooseness);
+      gl.uniform1f(ground.u("clock"), clock);
+      gl.uniform1f(ground.u("show"), show);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      lawn();
+      gl.bindVertexArray(cloud);
+      // The particles are hidden behind grass but leave no depth of their own.
+      gl.depthMask(false);
+    }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.useProgram(points.p);
@@ -244,13 +346,17 @@ async function start() {
     gl.uniform1f(points.u("seen"), seen);
     // The disco lights are on while the moose is the form: the first stop and the last.
     gl.uniform1f(points.u("disco"), Math.min(1, Math.max(0, 1 - at, at - (stops.length - 2))));
-    gl.uniform1f(points.u("clock"), still.matches ? 0 : time);
+    gl.uniform1f(points.u("clock"), clock);
+    // On the ground, the moose's reflection gives way to the grass.
+    gl.uniform1f(points.u("mirror"), 1 - show);
     gl.uniform1f(points.u("yaw"), s[20]);
     // Fewer particles are each a little larger, so the moose keeps its brightness.
     gl.uniform1f(points.u("high"), high * 1.5625 * Math.sqrt(80000 / count) ** .8);
-    for (const flip of [1, -1]) { gl.uniform1f(points.u("flip"), flip); gl.drawArrays(gl.POINTS, 0, count); }
+    for (const flip of show < .99 ? [1, -1] : [1]) { gl.uniform1f(points.u("flip"), flip); gl.drawArrays(gl.POINTS, 0, count); }
 
     gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(true);
     gl.bindVertexArray(empty);
     for (let i = 1; i <= LEVELS; i++) { pass(shrink, targets[i], targets[i - 1]); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.enable(gl.BLEND);
