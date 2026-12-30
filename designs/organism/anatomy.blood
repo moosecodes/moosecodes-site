@@ -1,40 +1,51 @@
 namespace moosecodes.organism
 
 /// A limb that tapers from radius `ra` at `a` to `rb` at `b`. `share` is how
-/// many particles it gets for its size.
+/// many particles it gets for its size. `wide` squeezes it side to side (in `z`):
+/// a moose's body is deep and narrow, not round.
 @derive(Copy)
-pub struct Bone { pub a: V3, pub b: V3, pub ra: f32, pub rb: f32, pub share: f32 = 1.0 }
+pub struct Bone { pub a: V3, pub b: V3, pub ra: f32, pub rb: f32, pub share: f32 = 1.0, pub wide: f32 = 1.0 }
 
-/// One side of the moose. The other side is its mirror image in `z`.
-const BONES: [Bone; 22] = [
-    // Barrel, hump, belly and rump.
-    Bone { a: V3 { x: 0.52, y: 1.43 }, b: V3 { x: -0.7, y: 1.44 }, ra: 0.37, rb: 0.32 },
-    Bone { a: V3 { x: 0.42, y: 1.76 }, b: V3 { x: 0.0, y: 1.63 }, ra: 0.18, rb: 0.17 },
-    Bone { a: V3 { x: 0.36, y: 1.25 }, b: V3 { x: -0.4, y: 1.32 }, ra: 0.29, rb: 0.24 },
-    Bone { a: V3 { x: -0.78, y: 1.48, z: 0.08 }, b: V3 { x: -0.9, y: 1.32, z: 0.1 }, ra: 0.27, rb: 0.22 },
-    // Neck, skull, muzzle, nose, jaw and bell.
-    Bone { a: V3 { x: 0.66, y: 1.58 }, b: V3 { x: 1.12, y: 1.84 }, ra: 0.28, rb: 0.165, share: 1.5 },
-    Bone { a: V3 { x: 1.16, y: 1.93 }, b: V3 { x: 1.42, y: 1.79 }, ra: 0.135, rb: 0.1, share: 2.6 },
-    Bone { a: V3 { x: 1.42, y: 1.79 }, b: V3 { x: 1.7, y: 1.59 }, ra: 0.095, rb: 0.1, share: 2.8 },
-    Bone { a: V3 { x: 1.69, y: 1.59 }, b: V3 { x: 1.79, y: 1.47 }, ra: 0.108, rb: 0.088, share: 3.0 },
-    Bone { a: V3 { x: 1.24, y: 1.77 }, b: V3 { x: 1.64, y: 1.46 }, ra: 0.095, rb: 0.055, share: 2.2 },
-    Bone { a: V3 { x: 1.12, y: 1.62 }, b: V3 { x: 1.15, y: 1.26 }, ra: 0.075, rb: 0.022, share: 2.0 },
+/// One side of the moose. The other side is its mirror image in `z`. Shaped after
+/// a bull: a tall hump over the shoulders, the back falling to the rump, a deep,
+/// narrow body on long legs, a short thick neck with a mane, and a long head that
+/// ends in a heavy, overhanging muzzle, with the bell hanging under the throat.
+const BONES: [Bone; 27] = [
+    // Barrel, hump, chest and belly, rump.
+    Bone { a: V3 { x: 0.52, y: 1.43 }, b: V3 { x: -0.7, y: 1.44 }, ra: 0.37, rb: 0.32, wide: 0.78 },
+    Bone { a: V3 { x: 0.5, y: 1.8 }, b: V3 { x: 0.02, y: 1.66 }, ra: 0.2, rb: 0.17, wide: 0.7 },
+    Bone { a: V3 { x: 0.36, y: 1.22 }, b: V3 { x: -0.4, y: 1.32 }, ra: 0.29, rb: 0.23, wide: 0.8 },
+    Bone { a: V3 { x: -0.78, y: 1.46, z: 0.08 }, b: V3 { x: -0.92, y: 1.3, z: 0.1 }, ra: 0.26, rb: 0.21, wide: 0.85 },
+    // A short, thick neck, and the mane along its crest.
+    Bone { a: V3 { x: 0.62, y: 1.62 }, b: V3 { x: 1.1, y: 1.83 }, ra: 0.31, rb: 0.19, share: 1.5, wide: 0.8 },
+    Bone { a: V3 { x: 0.55, y: 1.92 }, b: V3 { x: 1.0, y: 2.0 }, ra: 0.07, rb: 0.05, share: 1.5, wide: 0.5 },
+    // Skull, the long Roman-nosed muzzle, the heavy nose, the upper lip that
+    // overhangs the jaw, the jaw, and the bell.
+    Bone { a: V3 { x: 1.14, y: 1.93 }, b: V3 { x: 1.42, y: 1.8 }, ra: 0.14, rb: 0.11, share: 2.6 },
+    Bone { a: V3 { x: 1.42, y: 1.8 }, b: V3 { x: 1.72, y: 1.58 }, ra: 0.11, rb: 0.125, share: 2.8 },
+    Bone { a: V3 { x: 1.7, y: 1.6 }, b: V3 { x: 1.82, y: 1.45 }, ra: 0.13, rb: 0.1, share: 3.0 },
+    Bone { a: V3 { x: 1.79, y: 1.47 }, b: V3 { x: 1.77, y: 1.38 }, ra: 0.08, rb: 0.06, share: 2.6 },
+    Bone { a: V3 { x: 1.22, y: 1.76 }, b: V3 { x: 1.6, y: 1.44 }, ra: 0.1, rb: 0.06, share: 2.2 },
+    Bone { a: V3 { x: 1.08, y: 1.6 }, b: V3 { x: 1.12, y: 1.2 }, ra: 0.08, rb: 0.03, share: 2.0 },
     // Ear.
     Bone { a: V3 { x: 1.1, y: 2.0, z: 0.1 }, b: V3 { x: 1.0, y: 2.08, z: 0.2 }, ra: 0.035, rb: 0.055, share: 2.6 },
     Bone { a: V3 { x: 1.0, y: 2.08, z: 0.2 }, b: V3 { x: 0.9, y: 2.13, z: 0.33 }, ra: 0.055, rb: 0.012, share: 2.6 },
-    // Front leg.
-    Bone { a: V3 { x: 0.46, y: 1.42, z: 0.19 }, b: V3 { x: 0.38, y: 1.02, z: 0.2 }, ra: 0.2, rb: 0.115, share: 1.2 },
-    Bone { a: V3 { x: 0.38, y: 1.02, z: 0.2 }, b: V3 { x: 0.44, y: 0.6, z: 0.19 }, ra: 0.11, rb: 0.062, share: 1.7 },
-    Bone { a: V3 { x: 0.44, y: 0.6, z: 0.19 }, b: V3 { x: 0.42, y: 0.15, z: 0.19 }, ra: 0.06, rb: 0.038, share: 2.2 },
-    Bone { a: V3 { x: 0.43, y: 0.12, z: 0.19 }, b: V3 { x: 0.5, y: 0.04, z: 0.19 }, ra: 0.044, rb: 0.05, share: 2.4 },
-    // Hind leg.
-    Bone { a: V3 { x: -0.76, y: 1.4, z: 0.17 }, b: V3 { x: -0.62, y: 1.02, z: 0.2 }, ra: 0.24, rb: 0.14, share: 1.2 },
-    Bone { a: V3 { x: -0.62, y: 1.02, z: 0.2 }, b: V3 { x: -0.94, y: 0.66, z: 0.19 }, ra: 0.13, rb: 0.062, share: 1.7 },
-    Bone { a: V3 { x: -0.94, y: 0.66, z: 0.19 }, b: V3 { x: -0.88, y: 0.15, z: 0.19 }, ra: 0.06, rb: 0.038, share: 2.2 },
-    Bone { a: V3 { x: -0.87, y: 0.12, z: 0.19 }, b: V3 { x: -0.8, y: 0.04, z: 0.19 }, ra: 0.044, rb: 0.05, share: 2.4 },
-    // Tail and brow.
+    // Front leg: shoulder, forearm, cannon, pastern and a broad, split hoof.
+    Bone { a: V3 { x: 0.46, y: 1.42, z: 0.19 }, b: V3 { x: 0.38, y: 1.02, z: 0.2 }, ra: 0.2, rb: 0.12, share: 1.2 },
+    Bone { a: V3 { x: 0.38, y: 1.02, z: 0.2 }, b: V3 { x: 0.43, y: 0.58, z: 0.19 }, ra: 0.11, rb: 0.06, share: 1.7 },
+    Bone { a: V3 { x: 0.43, y: 0.58, z: 0.19 }, b: V3 { x: 0.42, y: 0.16, z: 0.19 }, ra: 0.055, rb: 0.04, share: 2.2 },
+    Bone { a: V3 { x: 0.42, y: 0.16, z: 0.19 }, b: V3 { x: 0.47, y: 0.07, z: 0.19 }, ra: 0.045, rb: 0.04, share: 2.4 },
+    Bone { a: V3 { x: 0.47, y: 0.07, z: 0.19 }, b: V3 { x: 0.54, y: 0.03, z: 0.19 }, ra: 0.05, rb: 0.055, share: 2.4 },
+    // Hind leg: thigh, gaskin down to the hock, cannon, pastern and hoof.
+    Bone { a: V3 { x: -0.76, y: 1.4, z: 0.17 }, b: V3 { x: -0.6, y: 1.0, z: 0.19 }, ra: 0.25, rb: 0.14, share: 1.2 },
+    Bone { a: V3 { x: -0.6, y: 1.0, z: 0.19 }, b: V3 { x: -0.95, y: 0.64, z: 0.19 }, ra: 0.13, rb: 0.06, share: 1.7 },
+    Bone { a: V3 { x: -0.95, y: 0.64, z: 0.19 }, b: V3 { x: -0.88, y: 0.16, z: 0.19 }, ra: 0.055, rb: 0.04, share: 2.2 },
+    Bone { a: V3 { x: -0.88, y: 0.16, z: 0.19 }, b: V3 { x: -0.84, y: 0.07, z: 0.19 }, ra: 0.045, rb: 0.04, share: 2.4 },
+    Bone { a: V3 { x: -0.84, y: 0.07, z: 0.19 }, b: V3 { x: -0.77, y: 0.03, z: 0.19 }, ra: 0.05, rb: 0.055, share: 2.4 },
+    // Tail and brow, and the dewclaws behind the front fetlock.
     Bone { a: V3 { x: -1.08, y: 1.5 }, b: V3 { x: -1.17, y: 1.36 }, ra: 0.045, rb: 0.025, share: 1.5 },
     Bone { a: V3 { x: 1.14, y: 2.0 }, b: V3 { x: 1.15, y: 2.02, z: 0.1 }, ra: 0.075, rb: 0.055, share: 1.5 },
+    Bone { a: V3 { x: 0.39, y: 0.17, z: 0.19 }, b: V3 { x: 0.35, y: 0.12, z: 0.19 }, ra: 0.025, rb: 0.02, share: 1.5 },
 ]
 
 pub const HEART: V3 = V3 { x: 0.4, y: 1.33, z: 0.0 }
@@ -52,10 +63,10 @@ const VESSELS: [V3; 36] = [
     V3 { x: 0.4, y: 1.33 }, V3 { x: 0.46, y: 1.26, z: 0.12 }, V3 { x: 0.38, y: 1.02, z: 0.2 }, V3 { x: 0.44, y: 0.6, z: 0.19 }, V3 { x: 0.42, y: 0.2, z: 0.19 }, V3 { x: 0.47, y: 0.05, z: 0.19 },
     // Along the spine and down the hind leg.
     V3 { x: 0.4, y: 1.33 }, V3 { x: 0.0, y: 1.56 }, V3 { x: -0.6, y: 1.5, z: 0.08 }, V3 { x: -0.62, y: 1.02, z: 0.2 }, V3 { x: -0.94, y: 0.66, z: 0.19 }, V3 { x: -0.86, y: 0.08, z: 0.19 },
-    // Around the ribs.
-    V3 { x: 0.4, y: 1.33 }, V3 { x: 0.3, y: 1.12, z: 0.14 }, V3 { x: 0.0, y: 1.14, z: 0.24 }, V3 { x: -0.3, y: 1.3, z: 0.27 }, V3 { x: -0.55, y: 1.46, z: 0.2 }, V3 { x: -0.9, y: 1.46, z: 0.06 },
+    // Around the ribs (inside the narrow body).
+    V3 { x: 0.4, y: 1.33 }, V3 { x: 0.3, y: 1.12, z: 0.11 }, V3 { x: 0.0, y: 1.14, z: 0.19 }, V3 { x: -0.3, y: 1.3, z: 0.21 }, V3 { x: -0.55, y: 1.46, z: 0.16 }, V3 { x: -0.9, y: 1.46, z: 0.05 },
     // Over the shoulder.
-    V3 { x: 0.4, y: 1.33 }, V3 { x: 0.5, y: 1.5, z: 0.2 }, V3 { x: 0.4, y: 1.7, z: 0.14 }, V3 { x: 0.12, y: 1.66, z: 0.12 }, V3 { x: -0.2, y: 1.52, z: 0.22 }, V3 { x: -0.6, y: 1.3, z: 0.24 },
+    V3 { x: 0.4, y: 1.33 }, V3 { x: 0.5, y: 1.5, z: 0.16 }, V3 { x: 0.4, y: 1.7, z: 0.11 }, V3 { x: 0.12, y: 1.66, z: 0.1 }, V3 { x: -0.2, y: 1.52, z: 0.17 }, V3 { x: -0.6, y: 1.3, z: 0.19 },
 ]
 pub const VESSEL_COUNT: u64 = 6
 
@@ -67,10 +78,14 @@ pub fn vessel(path: u64, t: f32) -> V3 {
     VESSELS[base].toward(VESSELS[base + 1], at - i.to_f32())
 }
 
-priv fn Bone.distance(bone: Bone, p: V3) -> f32 {
+priv fn Bone.distance(bone: Bone, q: V3) -> f32 {
+    // Squeezed in z, a capsule's distance is measured in stretched space, which
+    // overstates it by up to 1 / wide; scaling back by `wide` makes it a lower
+    // bound, so the skin's projection (skin_spot) settles without overshooting.
+    let p = if bone.wide == 1.0 { q } else { v3(q.x, q.y, bone.a.z + (q.z - bone.a.z) / bone.wide) }
     let along = bone.b.sub(bone.a)
     let h = clamp01(p.sub(bone.a).dot(along) / along.dot(along))
-    p.sub(bone.a.add(along.scale(h))).size() - mix(bone.ra, bone.rb, h)
+    (p.sub(bone.a.add(along.scale(h))).size() - mix(bone.ra, bone.rb, h)) * std.f32.min(1.0, bone.wide)
 }
 
 /// How far a point is from the skin. It is negative inside the body.
@@ -116,7 +131,8 @@ pub fn skin_spot(i: u64) -> Spot {
     let at = bone.a.toward(bone.b, t).add(out.scale(mix(bone.ra, bone.rb, t)))
     if noise(i, 15) < 0.5 { at.z = 0.0 - at.z }
     let normal = out
-    for step in 0..4 {
+    // Five steps: each settles most of the remaining distance, from below.
+    for step in 0..5 {
         normal = skin_normal(at)
         at = at.sub(normal.scale(skin_distance(at)))
     }
