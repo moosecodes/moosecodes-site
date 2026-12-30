@@ -9,8 +9,8 @@ pub struct Bone { pub a: V3, pub b: V3, pub ra: f32, pub rb: f32, pub share: f32
 /// One side of the moose. The other side is its mirror image in `z`. Shaped after
 /// a bull: a tall hump over the shoulders, the back falling to the rump, a deep,
 /// narrow body on long legs, a short thick neck with a mane, and a long head that
-/// ends in a heavy, overhanging muzzle, with the bell hanging under the throat.
-const BONES: [Bone; 27] = [
+/// ends in a heavy, overhanging muzzle.
+const BONES: [Bone; 26] = [
     // Barrel, hump, chest and belly, rump.
     Bone { a: V3 { x: 0.52, y: 1.43 }, b: V3 { x: -0.7, y: 1.44 }, ra: 0.37, rb: 0.32, wide: 0.78 },
     Bone { a: V3 { x: 0.5, y: 1.8 }, b: V3 { x: 0.02, y: 1.66 }, ra: 0.2, rb: 0.17, wide: 0.7 },
@@ -20,13 +20,12 @@ const BONES: [Bone; 27] = [
     Bone { a: V3 { x: 0.62, y: 1.62 }, b: V3 { x: 1.1, y: 1.83 }, ra: 0.31, rb: 0.19, share: 1.5, wide: 0.8 },
     Bone { a: V3 { x: 0.55, y: 1.92 }, b: V3 { x: 1.0, y: 2.0 }, ra: 0.07, rb: 0.05, share: 1.5, wide: 0.5 },
     // Skull, the long Roman-nosed muzzle, the heavy nose, the upper lip that
-    // overhangs the jaw, the jaw, and the bell.
-    Bone { a: V3 { x: 1.14, y: 1.93 }, b: V3 { x: 1.42, y: 1.8 }, ra: 0.14, rb: 0.11, share: 2.6 },
-    Bone { a: V3 { x: 1.42, y: 1.8 }, b: V3 { x: 1.72, y: 1.58 }, ra: 0.11, rb: 0.125, share: 2.8 },
-    Bone { a: V3 { x: 1.7, y: 1.6 }, b: V3 { x: 1.82, y: 1.45 }, ra: 0.13, rb: 0.1, share: 3.0 },
-    Bone { a: V3 { x: 1.79, y: 1.47 }, b: V3 { x: 1.77, y: 1.38 }, ra: 0.08, rb: 0.06, share: 2.6 },
-    Bone { a: V3 { x: 1.22, y: 1.76 }, b: V3 { x: 1.6, y: 1.44 }, ra: 0.1, rb: 0.06, share: 2.2 },
-    Bone { a: V3 { x: 1.08, y: 1.6 }, b: V3 { x: 1.12, y: 1.2 }, ra: 0.08, rb: 0.03, share: 2.0 },
+    // overhangs the jaw, and the jaw.
+    Bone { a: V3 { x: 1.14, y: 1.93 }, b: V3 { x: 1.42, y: 1.8 }, ra: 0.14, rb: 0.11, share: 1.8 },
+    Bone { a: V3 { x: 1.42, y: 1.8 }, b: V3 { x: 1.72, y: 1.58 }, ra: 0.11, rb: 0.125, share: 1.9 },
+    Bone { a: V3 { x: 1.7, y: 1.6 }, b: V3 { x: 1.82, y: 1.45 }, ra: 0.13, rb: 0.1, share: 2.0 },
+    Bone { a: V3 { x: 1.79, y: 1.47 }, b: V3 { x: 1.77, y: 1.38 }, ra: 0.08, rb: 0.06, share: 1.8 },
+    Bone { a: V3 { x: 1.22, y: 1.76 }, b: V3 { x: 1.6, y: 1.44 }, ra: 0.1, rb: 0.06, share: 1.6 },
     // Ear.
     Bone { a: V3 { x: 1.1, y: 2.0, z: 0.1 }, b: V3 { x: 1.0, y: 2.08, z: 0.2 }, ra: 0.035, rb: 0.055, share: 2.6 },
     Bone { a: V3 { x: 1.0, y: 2.08, z: 0.2 }, b: V3 { x: 0.9, y: 2.13, z: 0.33 }, ra: 0.055, rb: 0.012, share: 2.6 },

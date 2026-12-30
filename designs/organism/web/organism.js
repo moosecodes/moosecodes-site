@@ -49,6 +49,8 @@ void main() {
   else { c1 = mix(ivory, blood, .35) * .5; size = .0075; }
   // Away from the moose, a particle glows by itself.
   c1 = mix(c1, mix(ivory, blood * 1.25, form.x) * .5, form.y);
+  // The moose itself burns a fifth lower than the forms, so its face never blows out.
+  c1 *= mix(.8, 1.0, form.y);
   size = mix(size, .0066, form.y);
   // Out-of-focus particles spread into larger, fainter discs.
   float blur = abs(far - focus.w) * .0052 + (kind > 3.5 ? .004 : 0.0);
