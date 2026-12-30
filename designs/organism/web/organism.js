@@ -258,6 +258,30 @@ vec3 beacons(float az, float el) {
   }
   return c;
 }
+// A light seen from far away: a soft dot, size radians across.
+float glint(vec2 d, float size) { return exp(-dot(d, d) / (size * size)); }
+// Now and then a plane crosses the sky on a smooth, gently descending arc, as on
+// the approach to O'Hare: red and green wingtip lights, a red beacon beneath, and
+// a white strobe. Two flight paths, each with its own rhythm; each pass varies in
+// direction and height.
+vec3 planes(float az, float el) {
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < 2; i++) {
+    float f = float(i), every = 26.0 + f * 11.0, t = clock + f * 13.0;
+    float pass = floor(t / every), u = (t - pass * every) / 18.0;
+    if (u > 1.0 || clock <= 0.0) continue;
+    float r = dice(vec2(pass, f + 5.0)), dir = dice(vec2(pass, f + 9.0)) < .5 ? 1.0 : -1.0;
+    float x = dir * mix(-1.1, 1.1, u);
+    float y = mix(.27, .2, u) + .03 * r + .012 * sin(u * 3.1416) - f * .025;
+    vec2 d = vec2(az - x, el - y);
+    // The wingtips sit either side of the fuselage; red to port, green to starboard.
+    c += vec3(1.0, .08, .05) * glint(d - vec2(-.0045 * dir, .0005), .0012) * .7;
+    c += vec3(.15, 1.0, .35) * glint(d - vec2(.0045 * dir, .0005), .0012) * .7;
+    c += vec3(1.0, .12, .06) * glint(d - vec2(0.0, -.001), .0013) * step(.5, fract(clock * .9 + f * .3)) * .8;
+    c += vec3(1.0) * glint(d, .0016) * step(.93, fract(clock * .75 + f * .5)) * 2.2;
+  }
+  return c;
+}
 void main() {
   vec4 w = unview * vec4(at * 2.0 - 1.0, 1.0, 1.0);
   vec3 ray = normalize(w.xyz / w.w - eye);
@@ -266,7 +290,7 @@ void main() {
   vec3 c;
   if (el >= 0.0) {
     vec4 b = city(az, el);
-    c = mix(sky(el), b.rgb, b.a) + beacons(az, el);
+    c = mix(sky(el), b.rgb, b.a) + beacons(az, el) + planes(az, el) * (1.0 - b.a);
   } else {
     // The lake: dark water that mirrors the city, broken up by ripples.
     float t = eye.y / max(-ray.y, 1e-4), d = -el;
