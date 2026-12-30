@@ -1,17 +1,4 @@
 import { readFileSync } from 'node:fs';
-
-type Design = { slug: string; path: string; name: string; summary: string };
-const SITE: { switch: boolean; designs: Design[] } = JSON.parse(readFileSync('site/designs.json', 'utf8'));
-/** Every design on the site, in the switch's order (site/designs.json). */
-export const DESIGNS = SITE.designs;
-/** The design at / (empty path): the only one the browser tests cover, to keep CI quick. */
-export const HOME = DESIGNS.find((d) => d.path === '')!;
-/** Whether every page carries the theme switch. */
-export const SWITCH = SITE.switch;
-/** Where a design is served: / for the home design (empty path), /<path>/ for the others. */
-export const urlOf = (design: { path: string }) => (design.path ? `/${design.path}/` : '/');
-/** Where the design with this slug is served. */
-export const urlOfSlug = (slug: string) => urlOf(DESIGNS.find((d) => d.slug === slug)!);
 import { test as base, type Page } from '@playwright/test';
 
 /**

@@ -1,8 +1,8 @@
 # Deploying moosecodes.net
 
-The site is `dist/`: every design in the Blood workspace (`designs/`), each compiled to
-WebAssembly and assembled by `./build.sh` into one site (the Organism at `/`, each other
-design at `/<design>/`), built by CI for every release, served by one small, locked-down Caddy container
+The site is `dist/`: the Organism, a Blood package (`designs/organism`) compiled to
+WebAssembly, plus its contact form, built by `./build.sh` in CI for every release and served
+by one small, locked-down Caddy container
 on the `yesterbox-prod-01` droplet, beside a second small container that emails the contact form. It deploys the same way as the other apps:
 **push a `vX.Y.Z` tag and GitHub Actions does the rest.**
 
@@ -183,12 +183,11 @@ GitHub → **Actions** → **Deploy a branch** → **Run workflow**, and enter a
 (for example `control-room`). From the terminal:
 `gh workflow run deploy-branch.yml -f branch=control-room --repo moosecodes/moosecodes-site`.
 
-Every design is on `main` now, at its own path, so this is for a branch with
-something new: a design branch (one Blood package at the top) or a branch of `main`
-(the workspace). Either has a `./build.sh` that builds `dist/`, so the workflow runs
-the same CI on the branch (its Blood tests,
-`./build.sh`, then `tests/shared/` and the branch's own `tests/design/` under the
-production CSP), and ships its `dist/` with **main's** deploy setup (Dockerfile,
+This is for a branch with something new: one of the archived design branches (one
+Blood package at the top) or a branch of `main` (the workspace). Either has a
+`./build.sh` that builds `dist/`, so the workflow runs the same CI on the branch (its
+Blood tests, `./build.sh`, then the branch's own browser tests under the production
+CSP), and ships its `dist/` with **main's** deploy setup (Dockerfile,
 Caddyfile, scripts), like a release, with the health check and rollback. A branch whose
 CI fails isn't deployed. `matrix`, the old Astro site, isn't a Blood package and can't
 be deployed this way (roll back to `v0.1.20` instead).

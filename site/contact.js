@@ -1,4 +1,4 @@
-// The contact form on every design (site/assemble.py adds it). It posts to
+// The contact form (site/assemble.py adds it). It posts to
 // /api/contact, which emails the message (contact/server.py). Without this script
 // the form still works as a plain post; with it, the page stays put and says how
 // it went. No innerHTML: the page runs under Trusted Types.
@@ -6,17 +6,6 @@ for (const form of document.querySelectorAll("form.mc-contact")) {
   const opened = performance.now();
   const status = form.querySelector(".mc-contact-status");
   const button = form.querySelector('button[type="submit"]');
-  const box = form.closest("details");
-  form.querySelector(".mc-contact-close")?.addEventListener("click", () => {
-    box.open = false;
-    box.querySelector("summary").focus();
-  });
-  box?.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && box.open) {
-      box.open = false;
-      box.querySelector("summary").focus();
-    }
-  });
   const say = (state, text) => {
     form.dataset.state = state;
     status.textContent = text;

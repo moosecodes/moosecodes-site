@@ -51,7 +51,7 @@ jobs:
           retention-days: 14
 
   site:
-    name: Site (shared and design checks under the production CSP)
+    name: Site (browser checks under the production CSP)
     needs: blood
     runs-on: ubuntu-latest
     steps:
@@ -68,7 +68,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npm test # tests/shared (every design) and tests/design (this one's own)
+      - run: npm test # tests/site.spec.ts and tests/organism.spec.ts
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

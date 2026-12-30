@@ -1,7 +1,0 @@
-Package {
-    name: "moosecodes-control-room"
-    version: "0.1.0"
-    entry: "moosecodes.console.root"
-    caps: []
-    ffi: Ffi { symbols: ["console_*"] }
-}

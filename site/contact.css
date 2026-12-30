@@ -1,6 +1,6 @@
-/* The contact form on every design (site/assemble.py adds it). It takes the design's
-   own colours and type (currentColor, inherit) and its .button for the send button;
-   a design can adjust it further in its own style.css. */
+/* The contact form (site/assemble.py adds it). It takes the page's own colours and
+   type (currentColor, inherit) and its .button for the send button; the Organism's
+   style.css places it. */
 .mc-contact {
   display: grid;
   gap: 12px;
@@ -70,15 +70,4 @@
 }
 .mc-contact[data-state="error"] .mc-contact-status {
   font-weight: 700;
-}
-
-/* The collapsed form (<!-- contact:collapsed -->), for a design with no room for it
-   open: a summary that opens it. */
-.mc-contact-box summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.mc-contact-box summary:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
 }

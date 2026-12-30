@@ -7,7 +7,7 @@ const PORT = 4323;
  * Content-Security-Policy from deploy/Caddyfile themselves. WebGL 2 runs on
  * SwiftShader, so CI needs no GPU.
  *
- * tests/shared/: what every branch's design passes. tests/design/: this design's own.
+ * tests/site.spec.ts: the page and its contact form. tests/organism.spec.ts: the design's own.
  */
 export default defineConfig({
   testDir: 'tests',

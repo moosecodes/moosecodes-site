@@ -1,7 +1,0 @@
-Package {
-    name: "moosecodes-scaffold"
-    version: "0.1.0"
-    entry: "moosecodes.scaffold.root"
-    caps: []
-    ffi: Ffi { symbols: ["app_*"] }
-}

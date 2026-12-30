@@ -1,5 +1,5 @@
 Workspace {
-    // Every design is a member package; blood test, check and lint cover them all.
+    // The Organism (designs/organism) is the one member; blood test, check and lint cover it.
     members: ["designs/*"]
     toolchain: "0.0.26"
 }
