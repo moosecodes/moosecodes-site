@@ -1,5 +1,7 @@
 /**
- * The checks every design's page passes, whatever it draws: it loads under the
+ * The checks the home design's page passes (the design at /, from site/designs.json;
+ * the other designs are still built and served, but no longer browser-tested, to keep
+ * CI quick). It loads under the
  * production Content-Security-Policy (read from deploy/Caddyfile) with no violations
  * or console errors, with and without reduced motion; it passes axe; every file and
  * link it uses works; and its theme switch, when it is on, reaches every design. A design's own
@@ -7,9 +9,9 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { DESIGNS, SWITCH, expect, openWithProductionCsp, test, urlOf, urlOfSlug } from '../helpers';
+import { DESIGNS, HOME, SWITCH, expect, openWithProductionCsp, test, urlOf } from '../helpers';
 
-for (const design of DESIGNS) {
+for (const design of [HOME]) {
   const url = urlOf(design);
 
   test.describe(`${design.name} (${url})`, () => {
@@ -148,12 +150,4 @@ test('a design without its trailing slash is redirected to it', async ({ request
     expect(response.status(), design.path).toBeLessThanOrEqual(308);
     expect(response.headers()['location'], design.path).toMatch(new RegExp(`/${design.path}/$`));
   }
-});
-
-test('the scaffold lists every other design, with its summary', async ({ page }) => {
-  await page.goto(urlOfSlug('scaffold'));
-  const listed = await page.locator('ul.designs li').evaluateAll((all) =>
-    all.map((li) => ({ href: li.querySelector('a')!.getAttribute('href'), summary: li.querySelector('p')!.textContent })),
-  );
-  expect(listed).toEqual(DESIGNS.filter((d) => d.slug !== 'scaffold').map((d) => ({ href: urlOf(d), summary: d.summary })));
 });

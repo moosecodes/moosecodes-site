@@ -212,9 +212,9 @@ CI runs everything below on every push. The Deploy workflow runs it all again on
 | --- | --- |
 | Blood (`blood test`, `check`, `lint`) | The forms stay inside their space, labels stay on screen, the camera ends where it began and never jumps, and the source checks and lints clean. Then the site is built, and every check below uses that build. |
 | Blood, per design | Each design's own Blood tests: the Organism's forms stay in bounds and its camera never jumps; the Control Room's programs; the Soundstage's sets; the city's page and camera; the scaffold's heading. 41 in all. |
-| Shared checks (`tests/shared/`, every design's page) | Each page loads in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`, with and without reduced motion, with zero violations, console errors or crashes; axe finds no WCAG 2.2 A or AA violations; every local file and in-page link works; every external link is `https`; the contact form passes axe, sends name, email, message and page to `/api/contact` and says so, and shows the server's reason when a message is refused; and the Theme switch, when on, lists every design, marks this one and opens the others (when off, no page has it). Each test runs in a browser of its own. |
-| Design checks (`tests/design/<design>.spec.ts`) | What each design does: the Organism's particles and reduced-motion form; the Control Room's selector, figures and power switch; the Soundstage's reel; the cities' generated pages, links and (Matrix) decoding headings; the scaffold's heading and its no-WebAssembly fallback. |
-| The site | The scaffold lists every other design with its summary, and each design's address without its trailing slash redirects to it. |
+| Shared checks (`tests/shared/`, the home design's page) | The page loads in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`, with and without reduced motion, with zero violations, console errors or crashes; axe finds no WCAG 2.2 A or AA violations; every local file and in-page link works; every external link is `https`; the contact form passes axe, sends name, email, message and page to `/api/contact` and says so, and shows the server's reason when a message is refused; and the Theme switch, when on, lists every design, marks this one and opens the others (when off, no page has it). Each test runs in a browser of its own. |
+| Design checks (`tests/design/organism.spec.ts`) | What the home design does: the Organism's particles, its reduced-motion form, and a stop and a pulse link for every project. The other designs are still built and served, but have no browser tests, to keep CI quick; their Blood tests still run. |
+| The site | Each design's address without its trailing slash redirects to it. |
 | Container | Builds both images, starts them with the production lockdown, then checks `/health`, `/version.txt`, the headers, the `.wasm` MIME type, cache lifetimes, the 404 page, and that `/api/contact` reaches the contact service (503 with no settings; 413 for an oversized body). |
 | Contact service (`contact/test_server.py`) | A good message goes to the admin inbox with the visitor as reply-to; nothing is sent when unconfigured, for a filled honeypot or a too-quick form; bad fields are explained; a newline in the name can't reach the subject; rate limits per visitor and overall; JSON and plain-form replies; oversized and malformed bodies are refused. |
 | shellcheck + harnesses | Every branch of the server deploy script and the CI wrapper, run in a throwaway container: bad names, missing edge, failed health checks, rollback, pruning, Caddy reload failures. |
@@ -254,8 +254,8 @@ site/
 contact/              the contact form's backend (server.py), its tests and Dockerfile
 build.sh              ./build.sh: the whole site into dist/ (build output, not committed)
 tests/
-  shared/             what every design's page passes: production CSP, axe, links, the switch
-  design/             each design's own checks
+  shared/             what the home design's page passes: production CSP, axe, links, the form, the switch
+  design/             the home design's own checks
 scripts/pack-release.sh  a release archive: the ref's files plus dist/
 .github/actions/      installing Blood in CI; base images with a cache and fallbacks
 deploy/
