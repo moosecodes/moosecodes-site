@@ -121,19 +121,25 @@ pub struct Pose { pub yaw: f32, pub pitch: f32, pub graze: f32 }
 
 /// Where the neck bends when the moose grazes.
 pub const SHOULDER: V3 = V3 { x: 0.5, y: 1.45, z: 0.0 }
+/// Where the head meets the neck, behind the skull.
+pub const POLL: V3 = V3 { x: 1.08, y: 1.86, z: 0.0 }
 /// How far the neck bends down at the bottom of a graze, in radians.
-pub const GRAZE_BEND: f32 = 1.25
+pub const GRAZE_BEND: f32 = 1.45
+/// How far the head tips back up at the poll as the neck goes down, so the muzzle
+/// reaches out into the grass ahead of the hooves instead of tucking back toward them.
+pub const GRAZE_REACH: f32 = 0.85
 /// The moose grazes once in this many seconds.
-pub const GRAZE_EVERY: f32 = 14.0
+pub const GRAZE_EVERY: f32 = 22.0
 
 /// How far into a graze the moose is at `time`, from 0 to 1. It first grazes a
 /// few seconds after it forms, then once every GRAZE_EVERY seconds: it lowers its
-/// head, eats for three seconds and looks up again.
+/// head over two and a half seconds, eats for four and a half, and looks up again
+/// as slowly.
 pub fn graze(time: f32) -> f32 {
     let since = time - FORMED - 4.0
     if since < 0.0 { return 0.0 }
     let t = std.f32.rem_euclid(since, GRAZE_EVERY)
-    smooth(t / 1.4) * (1.0 - smooth((t - 4.4) / 1.4))
+    smooth(t / 2.4) * (1.0 - smooth((t - 7.0) / 2.4))
 }
 
 /// How much a point bends with the neck when the moose grazes: none behind the
@@ -154,12 +160,12 @@ pub fn pose_for(look_x: f32, look_y: f32) -> Pose {
 }
 
 /// The pose at `time`: the pointer's, until the moose grazes. Then the head lets
-/// go of the pointer, settles to face ahead and nods a little as it chews.
+/// go of the pointer, faces straight ahead, and tugs gently at the grass as it eats.
 pub fn Pose.at(pose: Pose, time: f32) -> Pose {
     let g = graze(time)
     if g <= 0.0 { return pose }
-    let chew = 0.05 * std.f32.sin(time * 8.0) * smooth((g - 0.8) / 0.2)
-    Pose { yaw: mix(pose.yaw, 0.3, g), pitch: mix(pose.pitch, -0.22 + chew, g), graze: g }
+    let bite = 0.04 * std.f32.sin(time * 3.2) * smooth((g - 0.8) / 0.2)
+    Pose { yaw: mix(pose.yaw, 0.08, g), pitch: mix(pose.pitch, bite, g), graze: g }
 }
 
 /// Moves a point with the head, then bends the neck down for a graze. `weight`
@@ -169,9 +175,17 @@ pub fn Pose.apply(pose: Pose, p: V3, weight: f32) -> V3 {
     if pose.graze <= 0.0 { return q }
     let w = neck_weight(p)
     if w <= 0.0 { return q }
-    let (s, c) = std.f32.sin_cos(0.0 - GRAZE_BEND * pose.graze * w)
-    let d = q.sub(SHOULDER)
-    SHOULDER.add(v3(d.x * c - d.y * s, d.x * s + d.y * c, d.z))
+    // First the head tips up at the poll, then the neck carries it down.
+    if weight > 0.0 { q = q.swing(POLL, GRAZE_REACH * pose.graze * weight) }
+    q.swing(SHOULDER, 0.0 - GRAZE_BEND * pose.graze * w)
+}
+
+/// Turns a point about `pivot` in the moose's side view (about `z`), by `angle`
+/// radians, nose-up positive.
+priv fn V3.swing(p: V3, pivot: V3, angle: f32) -> V3 {
+    let (s, c) = std.f32.sin_cos(angle)
+    let d = p.sub(pivot)
+    pivot.add(v3(d.x * c - d.y * s, d.x * s + d.y * c, d.z))
 }
 
 /// Turns and nods the head about the neck. The angles stay small, so short

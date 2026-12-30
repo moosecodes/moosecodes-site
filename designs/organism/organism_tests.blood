@@ -80,19 +80,21 @@ test "buffers that are too small write nothing" {
     assert !scene(mut small, 0.0, 0.0, 1.0, 0.0, 0.0)
 }
 
-test "the moose grazes now and then, nose to the grass, and looks up again" {
+test "the moose grazes now and then, reaching into the grass ahead of its hooves" {
     assert graze(FORMED) == 0.0
     let first = FORMED + 4.0
-    assert graze(first + 3.0) > 0.99
-    assert graze(first + 8.0) == 0.0
-    assert graze(first + GRAZE_EVERY + 3.0) > 0.99
+    assert graze(first + 1.2) > 0.2 && graze(first + 1.2) < 0.8
+    assert graze(first + 4.0) > 0.99
+    assert graze(first + 10.0) == 0.0
+    assert graze(first + GRAZE_EVERY + 4.0) > 0.99
     // The still frame drawn for reduced motion (organism.js, time 30.125) has the head up.
     assert graze(30.125) == 0.0
-    // At the bottom of a graze the nose is at the grass, in front of the front legs.
-    let pose = pose_for(0.7, 0.9).at(first + 2.0)
-    let nose = pose.apply(v3(1.74, 1.54, 0.0), 1.0)
-    assert nose.y < 0.35 && nose.y > -0.05
-    assert nose.x > 0.6
+    // At the bottom of a graze the nose is in the grass, well in front of the front
+    // hooves (at x 0.5), not down by them.
+    let pose = pose_for(0.7, 0.9).at(first + 4.0)
+    let nose = pose.apply(v3(1.82, 1.45, 0.0), 1.0)
+    assert nose.y < 0.3 && nose.y > -0.05
+    assert nose.x > 1.0
     // The legs and the back stay where they are.
     let hoof = v3(0.47, 0.05, 0.19)
     assert pose.apply(hoof, head_weight(hoof)).sub(hoof).size() < 0.001
@@ -101,7 +103,7 @@ test "the moose grazes now and then, nose to the grass, and looks up again" {
 }
 
 test "the head follows the pointer when the moose is not grazing" {
-    let time = FORMED + 4.0 + 10.0
+    let time = FORMED + 4.0 + 12.0
     assert graze(time) == 0.0
     let left = pose_for(-1.0, 0.0).at(time)
     let right = pose_for(1.0, 0.0).at(time)
