@@ -26,3 +26,27 @@ test('there is a stop, and a pulse link, for every project', async ({ page }) =>
   expect(stops).toBeGreaterThan(2);
   expect(await page.locator('#pulse a').count()).toBe(stops);
 });
+
+test('the benchmark settings fix the particle count and resolution, and record every frame', async ({ page }) => {
+  // npm run bench depends on these (docs/BENCHMARKING.md).
+  const problems = await openWithProductionCsp(page, '/?bench&adaptive=off&particles=20000&resolution=0.5');
+  await expect(page.locator('#reading')).toContainText('20,000 particles', { timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as any).organismBench.frames.length), { timeout: 20_000 }).toBeGreaterThan(10);
+  const sample = await page.evaluate(() => {
+    const bench = (window as any).organismBench;
+    const frame = bench.frames.at(-1);
+    return { count: bench.count(), resolution: bench.resolution(), keys: Object.keys(frame).sort(), blood: frame.blood };
+  });
+  expect(sample.count).toBe(20000);
+  expect(sample.resolution).toBe(0.5);
+  expect(sample.keys).toEqual(['blood', 'count', 'cpu', 'gap', 'pixels', 'post', 'scene']);
+  expect(sample.blood).toBeGreaterThan(0);
+  expect(problems).toEqual([]);
+});
+
+test('without the settings, the page keeps its own defaults and records nothing', async ({ page }) => {
+  const problems = await openWithProductionCsp(page, '/');
+  await expect(page.locator('#reading')).toContainText('80,000 particles', { timeout: 20_000 });
+  expect(await page.evaluate(() => 'organismBench' in window)).toBe(false);
+  expect(problems).toEqual([]);
+});

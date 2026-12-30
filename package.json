@@ -10,7 +10,8 @@
   "scripts": {
     "build": "./build.sh",
     "test": "playwright test",
-    "serve": "python3 -m http.server 8000 -d dist"
+    "serve": "python3 -m http.server 8000 -d dist",
+    "bench": "node bench/bench.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

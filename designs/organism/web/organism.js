@@ -11,11 +11,24 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 const stacked = matchMedia("(max-width: 1099px), (max-aspect-ratio: 1/1)");
 const FORMED = 5.4, TITLE = 3.7;
 
+// Benchmark settings (docs/BENCHMARKING.md), read from the address. Without them
+// the page behaves as it always does. ?particles=N starts with N particles (1,000
+// to 80,000); ?resolution=R draws at R times the screen's pixels (0.25 to 1);
+// ?adaptive=off keeps both fixed, however slow the frames; ?bench records every
+// frame's timings in window.organismBench, including GPU time where the browser
+// offers EXT_disjoint_timer_query_webgl2.
+const asked = new URLSearchParams(location.search);
+const setting = (name, lo, hi) => {
+  const v = Number(asked.get(name));
+  return asked.has(name) && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null;
+};
+const PARTICLES = setting("particles", 1000, 80000), RESOLUTION = setting("resolution", .25, 1);
+const ADAPTIVE = asked.get("adaptive") !== "off", BENCH = asked.has("bench");
+
 const POINTS = [`
 in vec4 draw; in vec2 form; in vec4 facing; in float kind;
-uniform mat4 view; uniform vec3 eye; uniform vec4 focus; uniform float yaw, high, flip, seen, beat, disco, clock, mirror;
+uniform mat4 view; uniform vec3 eye; uniform vec4 focus; uniform float yaw, high, flip, seen, beat, mirror;
 out vec3 light; out float soft;
-vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
 void main() {
   vec3 p = draw.xyz;
   // The head's normals turn with it.
@@ -37,25 +50,6 @@ void main() {
   // Away from the moose, a particle glows by itself.
   c1 = mix(c1, mix(ivory, blood * 1.25, form.x) * .5, form.y);
   size = mix(size, .0066, form.y);
-  // Disco: on the moose, three coloured stage lights sweep around it and a mirror
-  // ball above its head scatters spots that turn across its body, on a 120 bpm pulse.
-  if (disco > 0.0) {
-    vec3 party = vec3(0.0);
-    for (int i = 0; i < 3; i++) {
-      float f = float(i), t = clock * (.5 + f * .19) + f * 2.1;
-      vec3 dir = normalize(vec3(sin(t), .25 + .55 * sin(t * .7 + f), cos(t * 1.13)));
-      party += hue(f / 3.0 + clock * .07) * pow(max(0.0, dot(n, dir)), 4.0);
-    }
-    vec3 b = normalize(p - vec3(.4, 4.3, 0.0));
-    float spin = clock * .55, sb = sin(spin), cb = cos(spin);
-    b.xz = vec2(b.x * cb - b.z * sb, b.x * sb + b.z * cb);
-    vec3 cell = floor(b * 8.0), q = fract(b * 8.0) - .5;
-    float spot = smoothstep(.3, .12, length(q));
-    vec3 ball = hue(fract(dot(cell, vec3(.131, .373, .719)) + clock * .05));
-    float pulse = .65 + .55 * pow(.5 + .5 * cos(clock * 12.566), 6.0);
-    vec3 lit = (party * .75 + ball * spot * 2.6 * pulse) * (front * .8 + .2);
-    c1 = mix(c1, c1 * .3 + lit, disco * (1.0 - form.y));
-  }
   // Out-of-focus particles spread into larger, fainter discs.
   float blur = abs(far - focus.w) * .0052 + (kind > 3.5 ? .004 : 0.0);
   float px = size * high / far * 1.55, wide = px + blur * high / far;
@@ -75,20 +69,11 @@ void main() {
 }`];
 
 // The ground the moose stands on: a plane to the horizon, dark earth that fades
-// into the night, lit a little under the moose, with the mirror ball's spots.
+// into the night, lit a little under the moose.
 const GROUND_LIGHT = `
-vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
 float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // How much light pools on the ground around the moose.
-float pool(vec2 xz) { vec2 d = xz - vec2(.2, 0.0); return exp(-dot(d, d) * .1); }
-// The mirror ball's spots where they land on the ground.
-vec3 spots(vec3 w, float clock) {
-  vec3 b = normalize(w - vec3(.4, 4.3, 0.0));
-  float sb = sin(clock * .55), cb = cos(clock * .55);
-  b.xz = vec2(b.x * cb - b.z * sb, b.x * sb + b.z * cb);
-  vec3 cell = floor(b * 8.0), q = fract(b * 8.0) - .5;
-  return hue(fract(dot(cell, vec3(.131, .373, .719)) + clock * .05)) * smoothstep(.3, .12, length(q));
-}`;
+float pool(vec2 xz) { vec2 d = xz - vec2(.2, 0.0); return exp(-dot(d, d) * .1); }`;
 const GROUND = [`
 uniform mat4 view; uniform vec3 eye; out vec3 world;
 void main() {
@@ -96,12 +81,16 @@ void main() {
   world = vec3(eye.x + c.x * 55.0, 0.0, eye.z + c.y * 55.0);
   gl_Position = view * vec4(world, 1.0);
 }`, `
-in vec3 world; uniform vec3 eye; uniform float disco, clock, show; out vec4 color;
+in vec3 world; uniform vec3 eye; uniform vec2 ahead; uniform float show, shore; out vec4 color;
 ${GROUND_LIGHT}
 void main() {
+  // Past the shore is the lake, which the backdrop draws.
+  float along = dot(world.xz - vec2(.35, 0.0), ahead);
+  if (along > shore) discard;
   float far = length(world - eye), fog = exp(-far * .12), lit = pool(world.xz);
   vec3 c = vec3(.006, .014, .006) * (.7 + 2.2 * lit) + vec3(.02, .004, .003) * lit;
-  c += spots(world, clock) * .035 * lit * disco;
+  // A pale stone edge along the water.
+  c = mix(c, vec3(.016, .015, .014) * (.8 + .4 * dice(floor(world.xz * 9.0))), smoothstep(shore - .45, shore - .3, along));
   c += (dice(world.xz * 37.0) - .5) * .004;
   color = vec4(max(c, 0.0) * fog * show, 1.0);
 }`];
@@ -109,14 +98,14 @@ void main() {
 // fading out toward the edge, so the bare ground carries on to the horizon. The
 // depth buffer lets blades in front of the moose hide its hooves.
 const GRASS = [`
-uniform mat4 view; uniform vec3 eye; uniform float disco, clock, show, grid, across;
+uniform mat4 view; uniform vec3 eye; uniform vec2 ahead; uniform float clock, show, grid, across, shore;
 out vec3 tint;
 ${GROUND_LIGHT}
 void main() {
   float i = float(gl_InstanceID);
   vec2 cell = vec2(mod(i, grid), floor(i / grid)), r = vec2(dice(cell), dice(cell + 17.3));
   vec2 base = (cell + r) / grid * 2.0 * across - across;
-  float h = (.07 + .17 * dice(cell + 3.1)) * smoothstep(across, across * .5, length(base));
+  float h = (.07 + .17 * dice(cell + 3.1)) * smoothstep(across, across * .5, length(base)) * step(dot(base - vec2(.35, 0.0), ahead), shore - .5);
   float far = length(vec3(base.x, 0.0, base.y) - eye);
   if (h < .012) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); tint = vec3(0.0); return; }
   float a = dice(cell + 7.7) * 6.2832;
@@ -128,8 +117,6 @@ void main() {
   gl_Position = view * vec4(p, 1.0);
   float lit = pool(base);
   vec3 c = mix(vec3(.008, .02, .007), vec3(.045, .11, .03), up) * (.55 + 1.6 * lit);
-  // Only the tips catch the disco lights.
-  if (up > 0.0 && disco > 0.0) c += (hue(fract(base.x * .11 + base.y * .07 + clock * .08)) * .03 + spots(p, clock) * .08) * lit * disco;
   tint = c * exp(-far * .12) * show;
 }`, `
 in vec3 tint; out vec4 color;
@@ -154,7 +141,7 @@ void main() {
   color = vec4(c / 12.0, 1.0);
 }`];
 const FINISH = [FULL, `
-in vec2 at; uniform sampler2D from, bloom; uniform float time, beat, awake, disco; uniform vec2 heart; uniform float shape; out vec4 color;
+in vec2 at; uniform sampler2D from, bloom; uniform float time, beat, awake; uniform vec2 heart; uniform float shape; out vec4 color;
 float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec2 d = at - .5;
@@ -164,13 +151,136 @@ void main() {
   c += texture(bloom, at).rgb * .27;
   vec2 h = (at - heart) * vec2(shape, 1.0);
   float r = length(h);
-  vec3 glow = mix(vec3(.035, .006, .005), clamp(abs(fract(time * .07 + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0) * .016, disco);
-  c += glow * exp(-r * 2.1) * awake * (.75 + .5 * beat);
+  c += vec3(.035, .006, .005) * exp(-r * 2.1) * awake * (.75 + .5 * beat);
   c *= 1.0 - .55 * smoothstep(.35, .95, length(d));
   c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14);
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)) + vec3(.016, .009, .012) * (1.0 - c);
   c += (dice(gl_FragCoord.xy + fract(time) * 71.0) - .5) * .032;
   color = vec4(c, 1.0);
+}`];
+
+// The Chicago skyline from the east: from the lakefront, looking west across the
+// water. SKYLINE draws it once, at load, into a texture: x is the bearing, SPAN
+// radians either side of straight ahead (south on the left, north on the right);
+// y is the angle above the horizon, up to TALL radians. Heights are in Willis
+// Tower roofs (HS radians). BACKDROP then places it beyond the lake every frame,
+// with the sky above and the lake's reflection below.
+const CITY = `
+const float SPAN = .85, TALL = .23, HS = .15;
+float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`;
+const SKYLINE = [FULL, `
+in vec2 at; out vec4 color;
+${CITY}
+float box(float az, float hu, float x, float hw, float h) { return step(abs(az - x), hw) * step(hu, h); }
+// A face of lit windows: a grid of panes, some on, most warm, a few cool.
+vec3 windows(float az, float hu, float x, float id, float lit) {
+  vec2 g = vec2((az - x) / .0024, hu / .0125), f = fract(g), cell = floor(g);
+  float pane = step(.2, f.x) * step(f.x, .75) * step(.22, f.y) * step(f.y, .78);
+  float on = step(1.0 - lit, dice(cell + id * 13.1));
+  vec3 tone = mix(vec3(1.0, .74, .42), vec3(.82, .88, 1.0), step(.78, dice(cell + id * 7.3)));
+  return tone * pane * on * (.3 + .7 * dice(cell + id * 3.7));
+}
+vec4 c;
+float az, hu;
+void tower(float inside, float x, float id, vec3 body, float lit, float bright) {
+  if (inside > 0.0) c = vec4(body + windows(az, hu, x, id, lit) * bright, 1.0);
+}
+void mast(float inside) { if (inside > 0.0) c = vec4(.006, .006, .008, 1.0); }
+void main() {
+  az = (at.x - .5) * 2.0 * SPAN;
+  hu = at.y * TALL / HS;
+  c = vec4(0.0);
+  // The city behind the landmarks: hazy, tallest in the Loop.
+  for (int i = 0; i < 110; i++) {
+    float f = float(i), x = -SPAN + (f + dice(vec2(f, 1.0))) * (2.0 * SPAN / 110.0);
+    float h = (.08 + .3 * dice(vec2(f, 3.0))) * (.45 + .75 * exp(-pow((x + .08) / .32, 2.0)));
+    tower(box(az, hu, x, .003 + .006 * dice(vec2(f, 2.0)), h), x, f, vec3(.011, .011, .015), .28, .08);
+  }
+  // Nearer towers in the Loop and Streeterville.
+  for (int i = 0; i < 36; i++) {
+    float f = float(i) + 200.0, x = -.6 + (float(i) + dice(vec2(f, 1.0))) * (1.2 / 36.0);
+    float h = (.22 + .32 * dice(vec2(f, 3.0))) * (.6 + .5 * exp(-pow((x + .05) / .3, 2.0)));
+    tower(box(az, hu, x, .005 + .007 * dice(vec2(f, 2.0)), h), x, f, vec3(.006, .007, .010), .4, .12);
+  }
+  vec3 dark = vec3(.005, .005, .008);
+  // The landmarks, south to north.
+  tower(box(az, hu, -.60, .010, .52), -.60, 301.0, dark, .45, .14);                        // One Museum Park
+  tower(box(az, hu, -.53, .009, .42), -.53, 302.0, dark, .4, .14);
+  float x = -.30, hw = .019;                                                               // Willis Tower
+  tower(max(box(az, hu, x, hw, .56), max(box(az, hu, x + .004, hw * .7, .74), box(az, hu, x - .003, hw * .45, 1.0))), x, 303.0, vec3(.004, .004, .006), .35, .14);
+  mast(max(box(az, hu, x - .006, .0008, 1.22), box(az, hu, x + .005, .0008, 1.18)));
+  tower(box(az, hu, -.22, .011, .66), -.22, 304.0, dark, .45, .14);                         // 311 South Wacker
+  if (box(az, hu, -.22, .008, .70) > 0.0 && hu > .62) c = vec4(.12, .12, .13, 1.0);
+  tower(box(az, hu, -.12, .015, .79), -.12, 305.0, vec3(.016, .016, .018), .45, .14);       // Aon Center
+  x = -.045; hw = .010;                                                                    // Two Prudential
+  tower(max(box(az, hu, x, hw, .57), step(abs(az - x), hw * max(0.0, 1.0 - (hu - .57) / .13)) * step(.57, hu)), x, 306.0, dark, .45, .14);
+  mast(box(az, hu, x, .0007, .76));
+  tower(box(az, hu, .005, .011, .50), .005, 307.0, dark, .45, .14);                         // Blue Cross
+  x = .07; hw = .012;                                                                      // St. Regis
+  tower(max(box(az, hu, x, hw * .92, .30), max(box(az, hu, x + .0015, hw, .58), box(az, hu, x - .001, hw * .88, .83))), x, 308.0, vec3(.007, .008, .011), .4, .14);
+  x = .17; hw = .013;                                                                      // Trump Tower
+  tower(max(box(az, hu, x, hw, .40), max(box(az, hu, x + .002, hw * .8, .60), box(az, hu, x + .003, hw * .58, .78))), x, 309.0, vec3(.007, .008, .010), .4, .14);
+  mast(box(az, hu, x + .003, .0007, .96));
+  tower(box(az, hu, .25, .010, .45), .25, 310.0, dark, .45, .14);
+  tower(box(az, hu, .31, .010, .52), .31, 311.0, dark, .45, .14);
+  x = .42;                                                                                 // John Hancock Center
+  tower(step(abs(az - x), mix(.016, .010, min(1.0, hu / .78))) * step(hu, .78), x, 312.0, vec3(.003, .003, .005), .35, .13);
+  mast(max(box(az, hu, x - .004, .0007, 1.0), box(az, hu, x + .004, .0007, .97)));
+  tower(box(az, hu, .50, .010, .55), .50, 313.0, dark, .45, .14);
+  tower(box(az, hu, .56, .009, .48), .56, 314.0, dark, .4, .14);
+  // The lakefront: a line of trees, with Lake Shore Drive's lamps.
+  float trees = .028 + .012 * dice(vec2(floor(az * 900.0), 4.0));
+  if (hu < trees) {
+    c = vec4(.002, .003, .003, 1.0);
+    if (abs(fract(az / .0045) - .5) < .12 && abs(hu - .017) < .003) c.rgb += vec3(1.0, .55, .2) * .07;
+  }
+  // Stored at four times its light, so dark values survive 8-bit color.
+  color = vec4(c.rgb * 4.0, c.a);
+}`];
+const BACKDROP = [FULL, `
+in vec2 at; uniform sampler2D skyline; uniform mat4 unview; uniform vec3 eye; uniform vec2 ahead; uniform float show, clock; out vec4 color;
+${CITY}
+vec4 city(float az, float el) {
+  vec2 uv = vec2(az / (2.0 * SPAN) + .5, el / TALL);
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
+  vec4 t = texture(skyline, uv);
+  return vec4(t.rgb * .25, t.a);
+}
+// A night sky, with the city's amber glow along the horizon.
+vec3 sky(float el) { return vec3(.0032, .0026, .004) + vec3(.02, .009, .005) * exp(-max(el, 0.0) * 14.0); }
+// The red beacons on the masts, blinking out of step.
+vec3 beacons(float az, float el) {
+  vec3 b[5] = vec3[5](vec3(-.306, 1.22, 0.0), vec3(-.295, 1.18, .5), vec3(.173, .96, .25), vec3(.416, 1.0, .7), vec3(.424, .97, .1));
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < 5; i++) {
+    vec2 d = vec2(az - b[i].x, el - b[i].y * HS);
+    c += vec3(1.0, .07, .04) * exp(-dot(d, d) / .0000016) * step(.45, fract(clock * .5 + b[i].z)) * .9;
+  }
+  return c;
+}
+void main() {
+  vec4 w = unview * vec4(at * 2.0 - 1.0, 1.0, 1.0);
+  vec3 ray = normalize(w.xyz / w.w - eye);
+  vec2 right = vec2(-ahead.y, ahead.x);
+  float az = atan(dot(ray.xz, right), dot(ray.xz, ahead)), el = asin(clamp(ray.y, -1.0, 1.0));
+  vec3 c;
+  if (el >= 0.0) {
+    vec4 b = city(az, el);
+    c = mix(sky(el), b.rgb, b.a) + beacons(az, el);
+  } else {
+    // The lake: dark water that mirrors the city, broken up by ripples.
+    float t = eye.y / max(-ray.y, 1e-4), d = -el;
+    vec2 hit = eye.xz + ray.xz * t;
+    float wave = sin(hit.x * 2.1 + clock * .9) * .5 + sin(hit.y * 2.9 - clock * .7) * .3 + (dice(floor(hit * 5.0)) - .5) * .6;
+    vec3 r = vec3(0.0);
+    for (int k = 0; k < 4; k++) {
+      vec4 b = city(az + wave * .0022, d * (1.0 + .3 * float(k)) + wave * .0015);
+      r += b.rgb * b.a;
+    }
+    float fresnel = .2 + .8 * pow(1.0 - min(1.0, d * 5.0), 4.0);
+    c = vec3(.0008, .0014, .003) + (sky(0.0) * .2 + r * .4) * fresnel;
+  }
+  color = vec4(c * show, 1.0);
 }`];
 
 function program(gl, [vertex, fragment]) {
@@ -195,6 +305,22 @@ function floats(blood, count) {
   return { ptr, count, read: (n = count, from = 0) => new Float32Array(blood.memory.buffer, ptr + from * 4, n) };
 }
 
+// The inverse of a 4×4 matrix (column-major, as WebGL takes it).
+function invert(m) {
+  const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = m;
+  const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11;
+  const b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12, b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30;
+  const b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+  const det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+  const k = det ? 1 / det : 0;
+  return new Float32Array([
+    (a11 * b11 - a12 * b10 + a13 * b09) * k, (a02 * b10 - a01 * b11 - a03 * b09) * k, (a31 * b05 - a32 * b04 + a33 * b03) * k, (a22 * b04 - a21 * b05 - a23 * b03) * k,
+    (a12 * b08 - a10 * b11 - a13 * b07) * k, (a00 * b11 - a02 * b08 + a03 * b07) * k, (a32 * b02 - a30 * b05 - a33 * b01) * k, (a20 * b05 - a22 * b02 + a23 * b01) * k,
+    (a10 * b10 - a11 * b08 + a13 * b06) * k, (a01 * b08 - a00 * b10 - a03 * b06) * k, (a30 * b04 - a31 * b02 + a33 * b00) * k, (a21 * b02 - a20 * b04 - a23 * b00) * k,
+    (a11 * b07 - a10 * b09 - a12 * b06) * k, (a00 * b09 - a01 * b07 + a02 * b06) * k, (a31 * b01 - a30 * b03 - a32 * b00) * k, (a20 * b03 - a21 * b01 + a22 * b00) * k,
+  ]);
+}
+
 async function start() {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
   if (!gl) throw new Error("WebGL 2 is not available");
@@ -203,11 +329,31 @@ async function start() {
   const blood = instance.exports;
   blood.__wasm_call_ctors?.();
 
-  const most = stacked.matches ? 36000 : 80000;
-  const body = floats(blood, most * 8), motion = floats(blood, most * 6), seeds = floats(blood, most * 6), drawn = floats(blood, most * 6), scene = floats(blood, 41);
+  const most = PARTICLES ? Math.round(PARTICLES) : stacked.matches ? 36000 : 80000;
+  const body = floats(blood, most * 8), motion = floats(blood, most * 6), seeds = floats(blood, most * 6), drawn = floats(blood, most * 6), scene = floats(blood, 41), level = floats(blood, 41);
 
   const points = program(gl, POINTS), shrink = program(gl, SHRINK), grow = program(gl, GROW), finish = program(gl, FINISH);
-  const ground = program(gl, GROUND), grass = program(gl, GRASS);
+  const ground = program(gl, GROUND), grass = program(gl, GRASS), backdrop = program(gl, BACKDROP);
+  // The skyline, drawn once into a texture (with mipmaps, so its windows don't
+  // shimmer when the page is small).
+  const skyline = gl.createTexture();
+  {
+    const W = 2048, H = 512, fbo = gl.createFramebuffer(), bake = program(gl, SKYLINE);
+    gl.bindTexture(gl.TEXTURE_2D, skyline);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, skyline, 0);
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(bake.p);
+    gl.bindVertexArray(gl.createVertexArray());
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fbo);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  // Where the shore is: this far past the moose, away from the camera.
+  const SHORE = 3.0;
   // Blades of grass per side of the grid: fewer on phones.
   const BLADES = stacked.matches ? 70 : 100;
   const bodyBuffer = gl.createBuffer(), drawBuffer = gl.createBuffer(), cloud = gl.createVertexArray(), empty = gl.createVertexArray();
@@ -238,7 +384,7 @@ async function start() {
   gl.bufferData(gl.ARRAY_BUFFER, body.read(), gl.STATIC_DRAW);
 
   const LEVELS = 6;
-  let targets = [], wide = 0, high = 0, quality = 1;
+  let targets = [], wide = 0, high = 0, quality = RESOLUTION ?? 1;
   function resize() {
     const ratio = Math.min(devicePixelRatio, 2) * quality;
     const w = Math.max(2, Math.round(canvas.clientWidth * ratio)), h = Math.max(2, Math.round(canvas.clientHeight * ratio));
@@ -286,7 +432,36 @@ async function start() {
     return d.map((v) => v * ahead);
   }
 
+  // With ?bench, each frame's record: the gap since the last frame, Blood's step
+  // and all of render() on the CPU, and the GPU's time for the scene (ground,
+  // grass, particles) and for the bloom and finish passes. GPU times arrive a few
+  // frames late, when the queries resolve; a disjoint GPU (a clock change, a
+  // context switch) voids them.
+  const timer = BENCH ? gl.getExtension("EXT_disjoint_timer_query_webgl2") : null;
+  const record = BENCH ? { frames: [], gpu: !!timer, count: () => count, resolution: () => quality } : null;
+  if (record) window.organismBench = record;
+  let current = null, query = null;
+  const waiting = [];
+  const mark = (part) => {
+    if (!timer) return;
+    if (query) { gl.endQuery(timer.TIME_ELAPSED_EXT); waiting.push(query); query = null; }
+    if (!part || !current) return;
+    const q = gl.createQuery();
+    gl.beginQuery(timer.TIME_ELAPSED_EXT, q);
+    query = { q, part, of: current };
+  };
+  const collect = () => {
+    if (!timer) return;
+    const voided = gl.getParameter(timer.GPU_DISJOINT_EXT);
+    while (waiting.length && gl.getQueryParameter(waiting[0].q, gl.QUERY_RESULT_AVAILABLE)) {
+      const { q, part, of } = waiting.shift();
+      if (!voided) of[part] = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
+      gl.deleteQuery(q);
+    }
+  };
+
   function render(dt) {
+    const started = BENCH ? performance.now() : 0;
     resize();
     const shape = canvas.clientWidth / canvas.clientHeight;
     blood.organism_scene(scene.ptr, scene.count, at, time, shape, lookX, lookY);
@@ -295,11 +470,14 @@ async function start() {
     const eye = pointer ? s.slice(16, 19) : [90, 90, 90];
     const begun = performance.now();
     blood.organism_step(body.ptr, body.count, seeds.ptr, seeds.count, motion.ptr, motion.count, drawn.ptr, drawn.count, count, at, time, dt, lookX, lookY, ...eye, ...d, shock);
-    blooded += performance.now() - begun;
+    const stepped = performance.now() - begun;
+    blooded += stepped;
+    if (current) current.blood = stepped;
 
     gl.bindVertexArray(cloud);
     gl.bindBuffer(gl.ARRAY_BUFFER, drawBuffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, drawn.read(count * 6));
+    mark("scene");
     gl.bindFramebuffer(gl.FRAMEBUFFER, targets[0].fbo);
     gl.viewport(0, 0, wide, high);
     gl.clearColor(0, 0, 0, 1);
@@ -308,26 +486,43 @@ async function start() {
     const mooseness = Math.min(1, Math.max(0, 1 - at, at - (stops.length - 2)));
     const show = mooseness * Math.min(1, time / 2.5), clock = still.matches ? 0 : time;
     const blades = Math.round(BLADES * Math.sqrt(count / most));
+    // Which way the lake and the skyline lie: straight ahead of the camera as it
+    // rests at this form, so the pointer turns the view across them.
+    blood.organism_scene(level.ptr, level.count, at, time, shape, 0, 0);
+    const rest = level.read();
+    const ax = .35 - rest[16], az = -rest[18], al = Math.hypot(ax, az) || 1;
+    const ahead = [ax / al, az / al];
     const lawn = () => {
       gl.useProgram(grass.p);
       gl.uniformMatrix4fv(grass.u("view"), false, s.subarray(0, 16));
       gl.uniform3fv(grass.u("eye"), s.subarray(16, 19));
-      gl.uniform1f(grass.u("disco"), mooseness);
       gl.uniform1f(grass.u("clock"), clock);
       gl.uniform1f(grass.u("show"), show);
       gl.uniform1f(grass.u("grid"), blades);
       gl.uniform1f(grass.u("across"), 8.5);
+      gl.uniform2fv(grass.u("ahead"), ahead);
+      gl.uniform1f(grass.u("shore"), SHORE);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, blades * blades);
     };
     if (show > 0) {
+      gl.bindVertexArray(empty);
+      gl.useProgram(backdrop.p);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, skyline);
+      gl.uniform1i(backdrop.u("skyline"), 0);
+      gl.uniformMatrix4fv(backdrop.u("unview"), false, invert(s.subarray(0, 16)));
+      gl.uniform3fv(backdrop.u("eye"), s.subarray(16, 19));
+      gl.uniform2fv(backdrop.u("ahead"), ahead);
+      gl.uniform1f(backdrop.u("show"), show);
+      gl.uniform1f(backdrop.u("clock"), clock);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
-      gl.bindVertexArray(empty);
       gl.useProgram(ground.p);
+      gl.uniform2fv(ground.u("ahead"), ahead);
+      gl.uniform1f(ground.u("shore"), SHORE);
       gl.uniformMatrix4fv(ground.u("view"), false, s.subarray(0, 16));
       gl.uniform3fv(ground.u("eye"), s.subarray(16, 19));
-      gl.uniform1f(ground.u("disco"), mooseness);
-      gl.uniform1f(ground.u("clock"), clock);
       gl.uniform1f(ground.u("show"), show);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       lawn();
@@ -344,9 +539,6 @@ async function start() {
     const spot = 22 + lit * 5;
     gl.uniform4f(points.u("focus"), s[spot], s[spot + 1], s[spot + 2], s[37]);
     gl.uniform1f(points.u("seen"), seen);
-    // The disco lights are on while the moose is the form: the first stop and the last.
-    gl.uniform1f(points.u("disco"), Math.min(1, Math.max(0, 1 - at, at - (stops.length - 2))));
-    gl.uniform1f(points.u("clock"), clock);
     // On the ground, the moose's reflection gives way to the grass.
     gl.uniform1f(points.u("mirror"), 1 - show);
     gl.uniform1f(points.u("yaw"), s[20]);
@@ -358,6 +550,7 @@ async function start() {
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(true);
     gl.bindVertexArray(empty);
+    mark("post");
     for (let i = 1; i <= LEVELS; i++) { pass(shrink, targets[i], targets[i - 1]); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.enable(gl.BLEND);
     gl.blendColor(.75, .75, .75, 1);
@@ -371,7 +564,6 @@ async function start() {
     gl.uniform1f(finish.u("time"), still.matches ? 0 : time);
     gl.uniform1f(finish.u("beat"), s[19]);
     gl.uniform1f(finish.u("awake"), Math.min(1, time / 1.2));
-    gl.uniform1f(finish.u("disco"), Math.min(1, Math.max(0, 1 - at, at - (stops.length - 2))));
     // The faint light behind the form follows the heart, or the middle of a project.
     const moose = stop === 0 || stop === stops.length - 1, ease = dt ? 1 - Math.exp(-dt * 3) : 1;
     glowX += ((moose ? s[30] * .5 + .5 : shape < 1 ? .5 : .62) - glowX) * ease;
@@ -379,8 +571,11 @@ async function start() {
     gl.uniform2f(finish.u("heart"), glowX, glowY);
     gl.uniform1f(finish.u("shape"), shape);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    mark(null);
+    collect();
     label(s, dt);
     trace(s[19]);
+    if (current) current.cpu = performance.now() - started;
   }
 
   // Finds how many stops down the page the reader is.
@@ -465,6 +660,11 @@ async function start() {
     lookY += (aimY - lookY) * (1 - Math.exp(-dt * 3));
     seen += ((focus >= 0 ? 1 : 0) - seen) * (1 - Math.exp(-dt * 8));
     if (shock >= 0) shock = shock > 1.5 ? -1 : shock + dt;
+    if (record) {
+      current = { gap: gap * 1000, blood: 0, cpu: 0, scene: null, post: null, count, pixels: wide * high };
+      record.frames.push(current);
+      if (record.frames.length > 4000) record.frames.splice(0, 1000);
+    }
     render(Math.max(.001, dt));
     if (time > TITLE) root.classList.remove("opening");
     if (time > FORMED) root.classList.add("formed");
@@ -475,7 +675,7 @@ async function start() {
       reading.textContent = `Blood moves ${count.toLocaleString("en-US")} particles in ${(blooded / frames).toFixed(1)} ms a frame`;
       const busy = blooded / frames > 9;
       slow = spent / frames > .0215 && gap < .2 ? slow + 1 : 0;
-      if (slow >= 3) {
+      if (slow >= 3 && ADAPTIVE) {
         slow = 0;
         if (quality > .6 && !busy) quality *= .8; else if (count > 16000) count = Math.round(count * .7);
       }

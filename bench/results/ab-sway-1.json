@@ -1,0 +1,176 @@
+{
+  "date": "2026-12-30",
+  "machine": "Apple M3, darwin 27.2.0",
+  "build": "/private/tmp/claude-501/s/581693797102/scratchpad/ab/sway",
+  "renderers": {
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
+    "software": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "runs": 3,
+  "warmupMs": {
+    "gpu": 7000,
+    "software": 16000
+  },
+  "sampleMs": {
+    "gpu": 5000,
+    "software": 8000
+  },
+  "rows": [
+    {
+      "renderer": "gpu",
+      "config": {
+        "particles": 80000,
+        "resolution": 1,
+        "scene": "moose",
+        "width": 1440,
+        "height": 900,
+        "dpr": 1,
+        "group": "base"
+      },
+      "median": {
+        "fps": 327.4,
+        "frames": 1637,
+        "frameP50": 3,
+        "frameP95": 3.7,
+        "frameP99": 4,
+        "bloodP50": 2.4,
+        "cpuP50": 2.6,
+        "gpuP50": 1.94,
+        "gpuSceneP50": 0.81,
+        "gpuPostP50": 1.07,
+        "gpuTimer": true,
+        "particles": 80000,
+        "pixels": 1296000,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+      },
+      "runs": [
+        {
+          "fps": 328.1,
+          "frames": 1642,
+          "frameP50": 3.1,
+          "frameP95": 3.8,
+          "frameP99": 4.2,
+          "bloodP50": 2.3,
+          "cpuP50": 2.6,
+          "gpuP50": 2.26,
+          "gpuSceneP50": 0.98,
+          "gpuPostP50": 1.24,
+          "gpuTimer": true,
+          "particles": 80000,
+          "pixels": 1296000,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+        },
+        {
+          "fps": 327,
+          "frames": 1635,
+          "frameP50": 3.1,
+          "frameP95": 3.9,
+          "frameP99": 4.6,
+          "bloodP50": 2.4,
+          "cpuP50": 2.6,
+          "gpuP50": 2.13,
+          "gpuSceneP50": 0.89,
+          "gpuPostP50": 1.17,
+          "gpuTimer": true,
+          "particles": 80000,
+          "pixels": 1296000,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+        },
+        {
+          "fps": 327.4,
+          "frames": 1637,
+          "frameP50": 3,
+          "frameP95": 3.7,
+          "frameP99": 4,
+          "bloodP50": 2.4,
+          "cpuP50": 2.6,
+          "gpuP50": 1.94,
+          "gpuSceneP50": 0.81,
+          "gpuPostP50": 1.07,
+          "gpuTimer": true,
+          "particles": 80000,
+          "pixels": 1296000,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)"
+        }
+      ]
+    },
+    {
+      "renderer": "software",
+      "config": {
+        "particles": 80000,
+        "resolution": 1,
+        "scene": "moose",
+        "width": 1440,
+        "height": 900,
+        "dpr": 1,
+        "group": "base"
+      },
+      "median": {
+        "fps": 6,
+        "frames": 50,
+        "frameP50": 134.9,
+        "frameP95": 172.2,
+        "frameP99": 203.3,
+        "bloodP50": 3.1,
+        "cpuP50": 140.3,
+        "gpuP50": 138.06,
+        "gpuSceneP50": 92.86,
+        "gpuPostP50": 45.71,
+        "gpuTimer": true,
+        "particles": 80000,
+        "pixels": 1296000,
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "runs": [
+        {
+          "fps": 6,
+          "frames": 50,
+          "frameP50": 134.9,
+          "frameP95": 172.2,
+          "frameP99": 203.3,
+          "bloodP50": 3.1,
+          "cpuP50": 140.3,
+          "gpuP50": 138.06,
+          "gpuSceneP50": 92.86,
+          "gpuPostP50": 45.71,
+          "gpuTimer": true,
+          "particles": 80000,
+          "pixels": 1296000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 6.1,
+          "frames": 51,
+          "frameP50": 137.8,
+          "frameP95": 166.7,
+          "frameP99": 170.8,
+          "bloodP50": 3.1,
+          "cpuP50": 141.6,
+          "gpuP50": 138.09,
+          "gpuSceneP50": 93.07,
+          "gpuPostP50": 45.41,
+          "gpuTimer": true,
+          "particles": 80000,
+          "pixels": 1296000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 5.8,
+          "frames": 47,
+          "frameP50": 140.9,
+          "frameP95": 187.4,
+          "frameP99": 199.7,
+          "bloodP50": 3.1,
+          "cpuP50": 150.9,
+          "gpuP50": 151.37,
+          "gpuSceneP50": 103.3,
+          "gpuPostP50": 48.06,
+          "gpuTimer": true,
+          "particles": 80000,
+          "pixels": 1296000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+        }
+      ]
+    }
+  ]
+}
