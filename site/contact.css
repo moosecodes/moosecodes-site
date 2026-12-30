@@ -1,0 +1,84 @@
+/* The contact form on every design (site/assemble.py adds it). It takes the design's
+   own colours and type (currentColor, inherit) and its .button for the send button;
+   a design can adjust it further in its own style.css. */
+.mc-contact {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 32rem;
+  margin: 1.25rem 0 0;
+  text-align: left;
+}
+.mc-contact p {
+  margin: 0;
+}
+.mc-contact label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.mc-contact input,
+.mc-contact textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: max(16px, 1em); /* under 16px, phones zoom in on focus */
+  color: inherit;
+  background: rgb(127 127 127 / 0.14);
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+.mc-contact textarea {
+  min-height: 6.5em;
+  resize: vertical;
+}
+.mc-contact input:focus-visible,
+.mc-contact textarea:focus-visible,
+.mc-contact button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+/* The honeypot: off screen for people, still there for bots that fill in everything. */
+.mc-contact .mc-contact-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.mc-contact .mc-contact-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+/* Defaults for the send button, at no specificity, so a design's .button wins. */
+:where(.mc-contact) button {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+}
+.mc-contact button[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.mc-contact-status:empty {
+  display: none;
+}
+.mc-contact[data-state="error"] .mc-contact-status {
+  font-weight: 700;
+}
+
+/* The collapsed form (<!-- contact:collapsed -->), for a design with no room for it
+   open: a summary that opens it. */
+.mc-contact-box summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.mc-contact-box summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

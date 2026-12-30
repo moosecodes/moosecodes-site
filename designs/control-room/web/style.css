@@ -67,6 +67,22 @@ html:not(.live) #console { grid-template-columns: minmax(290px, 640px) minmax(26
 html:not(.live) .selector { display: block; }
 html:not(.live) [aria-pressed="true"] { text-decoration: underline; }
 
+/* The contact form (site/assemble.py, collapsed): a paper key that opens a card
+   over the console, which has no room for the form in its layout. */
+.mc-contact-box { position: relative; z-index: 2; }
+.left:has(.mc-contact-box[open]) { z-index: 3; }
+.mc-contact-box summary { display: inline-grid; place-items: center; min-height: 48px; padding: 0 22px; list-style: none; background: var(--paper); border-radius: 5px; font-size: 20px; }
+.mc-contact-box summary::-webkit-details-marker { display: none; }
+.mc-contact-box[open] > .mc-contact {
+  position: fixed; z-index: 10; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0;
+  width: min(30rem, calc(100vw - 32px)); max-height: calc(100svh - 32px); overflow: auto;
+  padding: 28px; background: var(--paper); color: var(--ink); border-radius: 5px;
+  box-shadow: 0 0 0 100vmax rgb(10 14 12 / .55), 0 24px 60px rgb(0 0 0 / .45);
+  font: 400 17px/1.4 "Courier Prime", Courier, monospace;
+}
+.mc-contact .button { display: grid; place-items: center; min-height: 48px; padding: 0 22px; background: var(--red); color: #fff; border-radius: 5px; font: 600 20px/1.05 "Barlow Condensed", "Arial Narrow", sans-serif; }
+.mc-contact-close { min-height: 48px; padding: 0 12px; text-decoration: underline; text-underline-offset: 4px; }
+
 @media (max-width: 1080px) {
   #console { grid-template-columns: 1fr 1fr; align-items: start; }
   .middle { grid-column: 1 / -1; order: -1; max-width: 620px; width: 100%; justify-self: center; }

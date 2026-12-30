@@ -92,6 +92,8 @@ jobs:
           images: debian:stable-slim
       - run: deploy/tests/remote-deploy.test.sh
       - run: deploy/tests/ci-deploy.test.sh
+      - name: Contact service unit tests
+        run: python3 -m unittest discover -v contact
 
   image:
     name: Docker image and Caddy config
@@ -109,7 +111,7 @@ jobs:
           path: dist
       - uses: ./.github/actions/base-images
         with:
-          images: caddy:2.10.2-alpine
+          images: caddy:2.10.2-alpine python:3.13-alpine
       - name: Validate Caddy files
         run: |
           docker run --rm -v "$PWD/deploy:/cfg:ro" "$MOOSECODES_REGISTRY/caddy:2.10.2-alpine" sh -c '
@@ -137,6 +139,20 @@ jobs:
           curl -fsS -D - -o /dev/null http://127.0.0.1:8120/favicon.svg | grep -qi "cache-control: public, max-age=86400"
           curl -s http://127.0.0.1:8120/no-such-page | grep -q "Not here"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8120/no-such-page)" = 404
+          curl -fsS http://127.0.0.1:8120/contact.js | grep -q "/api/contact\|form.action"
+      - name: Check the contact route reaches the contact service
+        run: |
+          # No contact.env in CI: the service answers 503 and sends nothing.
+          for _ in $(seq 1 20); do
+            code="$(curl -s -o /tmp/reply -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+              -d '{"name":"CI","email":"ci@example.com","message":"hi","elapsed":9000}' http://127.0.0.1:8120/api/contact)"
+            [ "$code" = 503 ] && break; sleep 1
+          done
+          cat /tmp/reply; echo
+          test "$code" = 503
+          grep -q '"status": "unavailable"' /tmp/reply
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+            --data-binary "$(head -c 40000 /dev/zero | tr '\0' a)" http://127.0.0.1:8120/api/contact)" = 413
       - name: Container logs
         if: always()
         run: docker compose -f deploy/compose.production.yaml logs --tail 50

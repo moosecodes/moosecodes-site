@@ -1,5 +1,6 @@
 # Caddy inside the moosecodes web container: serves the site from /srv (dist/: the
-# scaffold at /, each other design in its folder, plus deploy/404.html and robots.txt).
+# home design at /, each other design in its folder, plus deploy/404.html and robots.txt)
+# and forwards /api/contact to the contact service.
 #
 # TLS and HSTS happen at the droplet's edge Caddy (edge-caddy-1, site
 # block deploy/moosecodes.caddy), which reaches this container through the
@@ -9,6 +10,13 @@
 	admin off
 	auto_https off
 	persist_config off
+	# Requests arrive from the edge Caddy through Docker's port forwarding (a private
+	# address), so trust its X-Forwarded-For for {client_ip}: the contact service
+	# rate-limits by the visitor's address.
+	servers {
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
 }
 
 :8080 {
@@ -27,6 +35,17 @@
 		Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
 		Cross-Origin-Opener-Policy "same-origin"
 		Cross-Origin-Resource-Policy "same-origin"
+	}
+
+	# The contact form (site/contact.js) posts here; the contact service
+	# (contact/server.py, the "contact" container) emails the message.
+	handle /api/contact {
+		request_body {
+			max_size 16KB
+		}
+		reverse_proxy contact:8090 {
+			header_up X-Real-IP {client_ip}
+		}
 	}
 
 	# Polled by deploy/remote-deploy.sh and the Deploy workflow.

@@ -81,7 +81,7 @@ pub fn render() -> str {
     for a in approach() { out.push("<div><h3>${escape(a.value)}</h3><p>${escape(a.label)}</p></div>\n") }
     out.push("</div>\n</section>\n")
 
-    out.push("<section class='finale' data-stop aria-labelledby='contact-title'>\n<div class='intro'><h2 id='contact-title'>Let’s build something</h2>\n<p class='pitch'>${escape(LOOKING)}</p>\n<p class='links'><a class='button' href='$LINKEDIN'>Message me on LinkedIn</a><a class='button quiet' href='$GITHUB'>See my GitHub</a></p></div>\n</section>\n</main>\n")
+    out.push("<section class='finale' data-stop aria-labelledby='contact-title'>\n<div class='intro'><h2 id='contact-title'>Let’s build something</h2>\n<p class='pitch'>${escape(LOOKING)}</p>\n<p class='links'><a class='button' href='$LINKEDIN'>Message me on LinkedIn</a><a class='button quiet' href='$GITHUB'>See my GitHub</a></p>\n<!-- contact -->\n</div>\n</section>\n</main>\n")
     out.push("<footer><p>© 2026 MooseCodes</p><p>This city is generated in <a href='https://github.com/anomalyco/blood'>Blood</a> and runs as WebAssembly. <a href='$SOURCE'>Source of this site</a></p></footer>\n</body>\n</html>\n")
     out
 }

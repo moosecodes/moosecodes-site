@@ -21,6 +21,7 @@
 - **Security that holds with WebAssembly:** the page loads nothing from other sites. Scripts, styles, fonts and the module all come from this origin, with no inline scripts or styles, and Trusted Types are required. The policy's one addition for WebAssembly, `'wasm-unsafe-eval'`, lets the page compile its own module and nothing else.
 - **Accessible as well as animated:** the words are ordinary HTML, so the page works without WebGL or JavaScript. With reduced motion on, each finished form is shown without moving. axe checks the page in CI for WCAG 2.2 AA.
 - **Small:** about 37 KB gzipped for the page, styles, script and WebAssembly module, plus 92 KB for two fonts.
+- **A contact form without a mail client:** every design has a small form that posts to `/api/contact`, where a second locked-down container (Python's standard library, no packages) checks the message, applies a honeypot and rate limits, and emails it through Resend. The inbox address is a server setting, never sent to the page.
 - **Deploys that can't take the site down:** a version tag runs the full CI, ships to the server and health-checks the new release. If the check fails, the previous release starts again. The CI key can run exactly one command on the server.
 
 ---
@@ -42,17 +43,21 @@ flowchart LR
             F[("dist/<br/>read-only")]
             C --> F
         end
+        MAIL["moosecodes-contact container<br/>contact/server.py as uid 65534"]
+        C -->|"/api/contact"| MAIL
 
         EDGE -->|"moosecodes.net<br/>127.0.0.1:8120"| C
         EDGE -.->|"other subdomains<br/>127.0.0.1:8080-8140"| OTHER["Other apps:<br/>Compete, Yesterbox,<br/>RAG Chatbot, Talent Match,<br/>Shortlinks, Cipher News"]
     end
+    MAIL -->|"HTTPS"| RESEND(["Resend → admin inbox"])
 ```
 
 | Layer | Owns |
 | --- | --- |
 | **Edge Caddy** (shared) | Certificates, HSTS, compression, the `www` → apex redirect. This site adds its block as one file in `/opt/caddy-sites/`. |
 | **Container Caddy** | The CSP and other security headers, cache lifetimes, the 404 page, `/health` and `/version.txt`. They live in this repo, so they're versioned and tested with the site. |
-| **The image** | The whole release. There are no volumes, no env file and no data: rolling back means starting an older image. |
+| **The image** | The whole release. There are no volumes and no data: rolling back means starting an older image. |
+| **The contact container** | `/api/contact` only: validation, a honeypot, a minimum fill-in time, rate limits per visitor (3 in 10 minutes) and overall (30 an hour), then Resend. Its one env file, `/opt/moosecodes/contact.env`, holds the Resend key and the admin inbox; without it the form answers 503 and the site carries on. |
 
 ---
 
@@ -177,6 +182,7 @@ Re-running it rotates the key.
 | `127.0.0.1:8120` only | Not reachable from the internet except through the edge. |
 | `mem_limit: 64m`, `cpus: 0.25`, `pids_limit: 64` | One misbehaving container can't starve the other apps on the droplet. |
 | Caddy `admin off` | No runtime config API inside the container. |
+| The contact container | The same settings (uid 65534, read-only, no capabilities, 64 MB), and no published port at all: only the site's Caddy reaches it. |
 
 The response headers, all checked in CI against a running container:
 
@@ -206,10 +212,11 @@ CI runs everything below on every push. The Deploy workflow runs it all again on
 | --- | --- |
 | Blood (`blood test`, `check`, `lint`) | The forms stay inside their space, labels stay on screen, the camera ends where it began and never jumps, and the source checks and lints clean. Then the site is built, and every check below uses that build. |
 | Blood, per design | Each design's own Blood tests: the Organism's forms stay in bounds and its camera never jumps; the Control Room's programs; the Soundstage's sets; the city's page and camera; the scaffold's heading. 41 in all. |
-| Shared checks (`tests/shared/`, every design's page) | Each page loads in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`, with and without reduced motion, with zero violations, console errors or crashes; axe finds no WCAG 2.2 A or AA violations; every local file and in-page link works; every external link is `https`; and the Theme switch, when on, lists every design, marks this one and opens the others (when off, no page has it). Each test runs in a browser of its own. |
+| Shared checks (`tests/shared/`, every design's page) | Each page loads in Chromium (WebGL 2 on SwiftShader, so CI needs no GPU) under the exact policy read from `deploy/Caddyfile`, with and without reduced motion, with zero violations, console errors or crashes; axe finds no WCAG 2.2 A or AA violations; every local file and in-page link works; every external link is `https`; the contact form passes axe, sends name, email, message and page to `/api/contact` and says so, and shows the server's reason when a message is refused; and the Theme switch, when on, lists every design, marks this one and opens the others (when off, no page has it). Each test runs in a browser of its own. |
 | Design checks (`tests/design/<design>.spec.ts`) | What each design does: the Organism's particles and reduced-motion form; the Control Room's selector, figures and power switch; the Soundstage's reel; the cities' generated pages, links and (Matrix) decoding headings; the scaffold's heading and its no-WebAssembly fallback. |
-| The site | The home page lists every other design with its summary, and each design's address without its trailing slash redirects to it. |
-| Container | Builds the image, starts it with the production lockdown, then checks `/health`, `/version.txt`, the headers, the `.wasm` MIME type, cache lifetimes and the 404 page. |
+| The site | The scaffold lists every other design with its summary, and each design's address without its trailing slash redirects to it. |
+| Container | Builds both images, starts them with the production lockdown, then checks `/health`, `/version.txt`, the headers, the `.wasm` MIME type, cache lifetimes, the 404 page, and that `/api/contact` reaches the contact service (503 with no settings; 413 for an oversized body). |
+| Contact service (`contact/test_server.py`) | A good message goes to the admin inbox with the visitor as reply-to; nothing is sent when unconfigured, for a filled honeypot or a too-quick form; bad fields are explained; a newline in the name can't reach the subject; rate limits per visitor and overall; JSON and plain-form replies; oversized and malformed bodies are refused. |
 | shellcheck + harnesses | Every branch of the server deploy script and the CI wrapper, run in a throwaway container: bad names, missing edge, failed health checks, rollback, pruning, Caddy reload failures. |
 
 ---
@@ -243,6 +250,8 @@ site/
   designs.json        the designs, their paths and summaries, and whether the switch is on
   assemble.py         builds every design and assembles dist/, adding the switch if on
   switch.css          the Theme switch
+  contact.js, .css    the contact form on every design (its markup: assemble.py)
+contact/              the contact form's backend (server.py), its tests and Dockerfile
 build.sh              ./build.sh: the whole site into dist/ (build output, not committed)
 tests/
   shared/             what every design's page passes: production CSP, axe, links, the switch

@@ -38,3 +38,12 @@ main {
   line-height: 1.45;
   opacity: 0.8;
 }
+#contact { margin-top: 3rem; }
+#contact h2 { margin: 0; font-size: 1.4rem; font-weight: 600; }
+.button {
+  padding: 0.7rem 1.2rem;
+  border-radius: 8px;
+  background: CanvasText;
+  color: Canvas;
+  font-weight: 600;
+}

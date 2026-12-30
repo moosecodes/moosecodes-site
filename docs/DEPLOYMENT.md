@@ -1,9 +1,9 @@
 # Deploying moosecodes.net
 
 The site is `dist/`: every design in the Blood workspace (`designs/`), each compiled to
-WebAssembly and assembled by `./build.sh` into one site (the scaffold at `/`, each other
+WebAssembly and assembled by `./build.sh` into one site (the Organism at `/`, each other
 design at `/<design>/`), built by CI for every release, served by one small, locked-down Caddy container
-on the `yesterbox-prod-01` droplet. It deploys the same way as the other apps:
+on the `yesterbox-prod-01` droplet, beside a second small container that emails the contact form. It deploys the same way as the other apps:
 **push a `vX.Y.Z` tag and GitHub Actions does the rest.**
 
 ```
@@ -17,20 +17,21 @@ Internet ──443──> edge-caddy-1 (/opt/edge, host network)
 |---|---|
 | Releases | `/opt/moosecodes/releases/vX.Y.Z-<sha>` (newest 5, plus current and previous) |
 | Live release | `/opt/moosecodes/current` (symlink) |
-| Container | `moosecodes-web-1`, image `moosecodes-web:<release>`, `127.0.0.1:8120` |
+| Containers | `moosecodes-web-1`, image `moosecodes-web:<release>`, `127.0.0.1:8120`; `moosecodes-contact-1`, image `moosecodes-contact:<release>`, not published |
 | Edge site file | `/opt/caddy-sites/moosecodes.caddy` (from `deploy/moosecodes.caddy`) |
 | CI wrapper | `/usr/local/sbin/moosecodes-ci-deploy` |
 | CI sudoers rule | `/etc/sudoers.d/moosecodes-ci` |
 | CI key | `~deploy/.ssh/authorized_keys`, the line ending `moosecodes-github-actions` |
 | Deploy lock | `/run/moosecodes-deploy.lock` |
-| Secrets on the server | none: no env file, no data, no volumes |
+| Secrets on the server | `/opt/moosecodes/contact.env` only (the contact form's Resend key and inbox); no data, no volumes |
 
 ## Files
 
 | File | Runs where | Does |
 |---|---|---|
 | `deploy/Dockerfile` | droplet (build) | Copies `dist/`, `404.html` and `robots.txt` into `caddy:2.10.2-alpine` (nothing is compiled) and serves them as uid 65534 on :8080 |
-| `deploy/Caddyfile` | in the container | Headers (CSP, nosniff, Referrer-, Permissions-Policy), cache lifetimes, `/health`, `/version.txt`, 404 page |
+| `deploy/Caddyfile` | in the container | Headers (CSP, nosniff, Referrer-, Permissions-Policy), cache lifetimes, `/health`, `/version.txt`, 404 page, `/api/contact` to the contact service |
+| `contact/` | droplet (build), in the contact container | The contact form's backend (`server.py`, Python standard library): checks a message, rate-limits, sends it with Resend |
 | `deploy/compose.production.yaml` | droplet | Read-only root, `cap_drop: [ALL]`, `no-new-privileges`, 64 MB, rotated logs, `127.0.0.1:8120` only |
 | `deploy/moosecodes.caddy` | edge Caddy | `moosecodes.net` (HSTS, zstd/gzip, proxy) and the `www` redirect |
 | `deploy/remote-deploy.sh` | droplet, as root | Preflight, unpack, build, start, health check, switch `current` or roll back, prune, install the site file |
@@ -94,6 +95,29 @@ runs the installer with sudo (your one password prompt), stores the
 It replaces only the `authorized_keys` line ending in `moosecodes-github-actions`;
 Compete's `compete-github-actions` key and your own keys are left alone.
 Re-run it any time to rotate the key.
+
+### 4. The contact form's settings
+
+The contact form emails messages through [Resend](https://resend.com), from an address
+on `moosecodes.net` (a domain verified in Resend), to an admin inbox. The inbox address
+and the key live only on the droplet, in one file that deploys never touch:
+
+```bash
+ssh yesterbox
+umask 077
+cat > /opt/moosecodes/contact.env <<'EOF'
+RESEND_API_KEY=re_...                    # Resend → API Keys, "Sending access" to moosecodes.net
+CONTACT_TO=you@example.com               # the admin inbox that receives messages
+CONTACT_FROM=Moosecodes contact form <contact@moosecodes.net>
+EOF
+```
+
+`/opt/moosecodes` belongs to `deploy`, so this needs no sudo. Compose reads it when it
+starts the container, so apply a change with a deploy (or
+`cd /opt/moosecodes/current && docker compose -f deploy/compose.production.yaml up -d contact`).
+Without the file the form answers "isn't taking messages right now" and the rest of the
+site is unaffected; each deploy notes it's missing. To test it, send a message from the
+site and check `docker logs moosecodes-contact-1` for `contact: sent`.
 
 ## Deploy: push a tag
 

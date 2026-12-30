@@ -14,7 +14,8 @@
 # 5. If deploy/moosecodes.caddy changed, installs it as /opt/caddy-sites/moosecodes.caddy,
 #    validates and reloads Caddy, and puts the previous file back if either fails
 #
-# The app has no secrets and no data: nothing in /opt/moosecodes but releases.
+# The app keeps no data. Its one secret is the contact form's settings,
+# /opt/moosecodes/contact.env (Resend key, admin inbox), which deploys leave alone.
 set -euo pipefail
 
 RELEASE_NAME="${1:-}"
@@ -71,9 +72,9 @@ compose() {
 }
 
 # ------------------------------------------------------------ 2. build, run
-log "Building the image"
+log "Building the images"
 compose "$RELEASE" build
-log "Starting the container"
+log "Starting the containers"
 compose "$RELEASE" up -d --remove-orphans
 
 # ---------------------------------------------------------- 3. health check
@@ -97,6 +98,7 @@ if [ -z "$healthy" ]; then
 fi
 ln -sfn "$RELEASE" "$BASE/current"
 echo "Live: $(curl -fsS "http://$BIND:$PORT/version.txt" 2>/dev/null || echo "$RELEASE_NAME")"
+[ -f "$BASE/contact.env" ] || echo "Note: $BASE/contact.env is missing, so the contact form answers 503 (docs/DEPLOYMENT.md)."
 
 # ------------------------------------------------------------ 4. pruning
 # Keep the newest $KEEP releases (never this one or the one it replaced), and
@@ -105,7 +107,7 @@ echo "Live: $(curl -fsS "http://$BIND:$PORT/version.txt" 2>/dev/null || echo "$R
 ls -1dt "$BASE"/releases/* | tail -n +$((KEEP + 1)) | while read -r old; do
   [ "$old" = "$RELEASE" ] || [ "$old" = "$PREVIOUS" ] || rm -rf "$old"
 done
-docker images --format '{{.Repository}}:{{.Tag}}' | { grep -E '^moosecodes-web:' || true; } | while read -r image; do
+docker images --format '{{.Repository}}:{{.Tag}}' | { grep -E '^moosecodes-(web|contact):' || true; } | while read -r image; do
   [ -d "$BASE/releases/${image#*:}" ] || docker rmi "$image" >/dev/null 2>&1 || true
 done
 docker image prune -f >/dev/null

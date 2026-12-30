@@ -1,8 +1,9 @@
 # Production container for moosecodes.net.
 # Started by deploy/remote-deploy.sh from /opt/moosecodes/releases/<release>.
 #
-# Published only on 127.0.0.1: the edge Caddy (host network, /opt/edge) reaches it,
-# the internet can't. No env file and no volumes: the image is the whole release.
+# web is published only on 127.0.0.1: the edge Caddy (host network, /opt/edge)
+# reaches it, the internet can't. contact isn't published at all: only web reaches
+# it, for /api/contact. No volumes; contact's only setting file is its env file.
 name: moosecodes
 
 services:
@@ -29,6 +30,35 @@ services:
     mem_limit: 64m
     cpus: 0.25
     pids_limit: 64
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # The contact form's backend (contact/server.py). Its settings, the Resend key and
+  # the admin inbox, are in an env file on the droplet, outside the release:
+  # /opt/moosecodes/contact.env (docs/DEPLOYMENT.md). Without it the service runs
+  # and answers 503, so the site deploys either way.
+  contact:
+    build:
+      context: ../contact
+      args:
+        REGISTRY: ${MOOSECODES_REGISTRY:-docker.io/library}
+    image: moosecodes-contact:${MOOSECODES_VERSION:-latest}
+    env_file:
+      - path: ${MOOSECODES_CONTACT_ENV:-/opt/moosecodes/contact.env}
+        required: false
+    user: "65534:65534"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 32
     restart: unless-stopped
     logging:
       driver: json-file
