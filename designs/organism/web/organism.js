@@ -13,8 +13,9 @@ const FORMED = 5.4, TITLE = 3.7;
 
 const POINTS = [`
 in vec4 draw; in vec2 form; in vec4 facing; in float kind;
-uniform mat4 view; uniform vec3 eye; uniform vec4 focus; uniform float yaw, high, flip, seen, beat;
+uniform mat4 view; uniform vec3 eye; uniform vec4 focus; uniform float yaw, high, flip, seen, beat, disco, clock;
 out vec3 light; out float soft;
+vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
 void main() {
   vec3 p = draw.xyz;
   // The head's normals turn with it.
@@ -36,6 +37,25 @@ void main() {
   // Away from the moose, a particle glows by itself.
   c1 = mix(c1, mix(ivory, blood * 1.25, form.x) * .5, form.y);
   size = mix(size, .0066, form.y);
+  // Disco: on the moose, three coloured stage lights sweep around it and a mirror
+  // ball above its head scatters spots that turn across its body, on a 120 bpm pulse.
+  if (disco > 0.0) {
+    vec3 party = vec3(0.0);
+    for (int i = 0; i < 3; i++) {
+      float f = float(i), t = clock * (.5 + f * .19) + f * 2.1;
+      vec3 dir = normalize(vec3(sin(t), .25 + .55 * sin(t * .7 + f), cos(t * 1.13)));
+      party += hue(f / 3.0 + clock * .07) * pow(max(0.0, dot(n, dir)), 4.0);
+    }
+    vec3 b = normalize(p - vec3(.4, 4.3, 0.0));
+    float spin = clock * .55, sb = sin(spin), cb = cos(spin);
+    b.xz = vec2(b.x * cb - b.z * sb, b.x * sb + b.z * cb);
+    vec3 cell = floor(b * 8.0), q = fract(b * 8.0) - .5;
+    float spot = smoothstep(.3, .12, length(q));
+    vec3 ball = hue(fract(dot(cell, vec3(.131, .373, .719)) + clock * .05));
+    float pulse = .65 + .55 * pow(.5 + .5 * cos(clock * 12.566), 6.0);
+    vec3 lit = (party * .75 + ball * spot * 2.6 * pulse) * (front * .8 + .2);
+    c1 = mix(c1, c1 * .3 + lit, disco * (1.0 - form.y));
+  }
   // Out-of-focus particles spread into larger, fainter discs.
   float blur = abs(far - focus.w) * .0052 + (kind > 3.5 ? .004 : 0.0);
   float px = size * high / far * 1.55, wide = px + blur * high / far;
@@ -73,7 +93,7 @@ void main() {
   color = vec4(c / 12.0, 1.0);
 }`];
 const FINISH = [FULL, `
-in vec2 at; uniform sampler2D from, bloom; uniform float time, beat, awake; uniform vec2 heart; uniform float shape; out vec4 color;
+in vec2 at; uniform sampler2D from, bloom; uniform float time, beat, awake, disco; uniform vec2 heart; uniform float shape; out vec4 color;
 float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec2 d = at - .5;
@@ -83,7 +103,8 @@ void main() {
   c += texture(bloom, at).rgb * .27;
   vec2 h = (at - heart) * vec2(shape, 1.0);
   float r = length(h);
-  c += vec3(.035, .006, .005) * exp(-r * 2.1) * awake * (.75 + .5 * beat);
+  vec3 glow = mix(vec3(.035, .006, .005), clamp(abs(fract(time * .07 + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0) * .016, disco);
+  c += glow * exp(-r * 2.1) * awake * (.75 + .5 * beat);
   c *= 1.0 - .55 * smoothstep(.35, .95, length(d));
   c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14);
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)) + vec3(.016, .009, .012) * (1.0 - c);
@@ -221,6 +242,9 @@ async function start() {
     const spot = 22 + lit * 5;
     gl.uniform4f(points.u("focus"), s[spot], s[spot + 1], s[spot + 2], s[37]);
     gl.uniform1f(points.u("seen"), seen);
+    // The disco lights are on while the moose is the form: the first stop and the last.
+    gl.uniform1f(points.u("disco"), Math.min(1, Math.max(0, 1 - at, at - (stops.length - 2))));
+    gl.uniform1f(points.u("clock"), still.matches ? 0 : time);
     gl.uniform1f(points.u("yaw"), s[20]);
     // Fewer particles are each a little larger, so the moose keeps its brightness.
     gl.uniform1f(points.u("high"), high * 1.5625 * Math.sqrt(80000 / count) ** .8);
@@ -241,6 +265,7 @@ async function start() {
     gl.uniform1f(finish.u("time"), still.matches ? 0 : time);
     gl.uniform1f(finish.u("beat"), s[19]);
     gl.uniform1f(finish.u("awake"), Math.min(1, time / 1.2));
+    gl.uniform1f(finish.u("disco"), Math.min(1, Math.max(0, 1 - at, at - (stops.length - 2))));
     // The faint light behind the form follows the heart, or the middle of a project.
     const moose = stop === 0 || stop === stops.length - 1, ease = dt ? 1 - Math.exp(-dt * 3) : 1;
     glowX += ((moose ? s[30] * .5 + .5 : shape < 1 ? .5 : .62) - glowX) * ease;
